@@ -1,5 +1,8 @@
+import 'mira_background.dart';
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import 'profile_text_field.dart';
+import 'verification_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -33,7 +36,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     return Scaffold(
         body: CustomPaint(
-          painter: const _SignUpBackground(),
+          painter: MiraBackground(),
           child: SafeArea(
         child: Form(
           key: _formKey,
@@ -109,7 +112,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              _ProfileTextField(
+              ProfileTextField(
                 label: 'Patient’s full name',
                 hint: 'Enter full name',
                 icon: Icons.person_outline,
@@ -294,7 +297,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              _ProfileTextField(
+              ProfileTextField(
                 label: 'Mobile phone number',
                 hint: '+90 5XX XXX XX XX',
                 icon: Icons.phone,
@@ -365,8 +368,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                   if (!validFields) return;
 
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Your details are ready.')),
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const VerificationScreen(),
+                    ),
                   );
                 },
                 child: const Row(
@@ -391,196 +396,4 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 }
-class _SignUpBackground extends CustomPainter {
-  const _SignUpBackground();
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final paint = Paint();
-
-    paint.color = const Color(0xFFFAF7FF);
-    canvas.drawRect(Offset.zero & size, paint);
-
-    // Açık lavanta katmanı üstten sağ kenara doğru iniyor.
-    final topBackWave = Path()
-      ..moveTo(w * 0.43, 0)
-      ..cubicTo(w * 0.47, 29, w * 0.57, 48, w * 0.71, 51)
-      ..cubicTo(w * 0.86, 55, w * 0.82, 126, w, 140)
-      ..lineTo(w, 0)
-      ..close();
-
-    canvas.drawPath(topBackWave, Paint()..color = const Color(0xFFE9DCF8));
-
-// İkinci katmanın kenarı farklı kıvrılıyor; iki ton da görünüyor.
-    final topFrontWave = Path()
-      ..moveTo(w * 0.53, 0)
-      ..cubicTo(w * 0.58, 25, w * 0.63, 32, w * 0.75, 37)
-      ..cubicTo(w * 0.89, 42, w * 0.88, 105, w, 118)
-      ..lineTo(w, 0)
-      ..close();
-
-    final topPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: [
-          Color(0xFFD5BCEF),
-          Color(0xFFE4D3F7),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, w, 140));
-
-    canvas.drawPath(topFrontWave, topPaint);
-
-    // Arkadaki dalga: solda ve sağ kenarda biraz daha yüksek.
-    final backWave = Path()
-      ..moveTo(0, h - 60)
-      ..cubicTo(w * 0.14, h - 58, w * 0.18, h - 12, w * 0.34, h - 23)
-      ..cubicTo(w * 0.48, h - 34, w * 0.50, h - 51, w * 0.66, h - 31)
-      ..cubicTo(w * 0.85, h - 7, w * 0.88, h - 44, w, h - 63)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-
-    canvas.drawPath(backWave, Paint()..color = const Color(0xFFE9DCF8));
-
-// Öndeki dalga: tepeleri hafif kaymış, tonu aşağıya doğru koyulaşıyor.
-    final frontWave = Path()
-      ..moveTo(0, h - 43)
-      ..cubicTo(w * 0.12, h - 46, w * 0.20, h - 5, w * 0.35, h - 17)
-      ..cubicTo(w * 0.51, h - 29, w * 0.55, h - 46, w * 0.70, h - 25)
-      ..cubicTo(w * 0.84, h - 8, w * 0.93, h - 49, w, h - 52)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-
-    final frontPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color(0xFFE4D3F7),
-          Color(0xFFD5BCEF),
-        ],
-      ).createShader(Rect.fromLTWH(0, h - 64, w, 64));
-
-    canvas.drawPath(frontWave, frontPaint);
-  }
-
-  @override
-  bool shouldRepaint(_SignUpBackground oldDelegate) => false;
-}
-
-class _ProfileTextField extends StatelessWidget {
-  const _ProfileTextField({
-    required this.label,
-    required this.hint,
-    required this.icon,
-    required this.keyboardType,
-    required this.autofillHint,
-    required this.validator,
-    this.helper,
-  });
-
-  final String label;
-  final String hint;
-  final IconData icon;
-  final TextInputType keyboardType;
-  final String autofillHint;
-  final FormFieldValidator<String> validator;
-  final String? helper;
-
-  @override
-  Widget build(BuildContext context) {
-    const purple = Color(0xFF30106D);
-    final theme = Theme.of(context);
-    final isPhone = keyboardType == TextInputType.phone;
-
-    return FormField<String>(
-      initialValue: '',
-      validator: validator,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      builder: (field) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFAF7FF),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: field.hasError
-                      ? theme.colorScheme.error
-                      : const Color(0xFFDDD5E8),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAE0FA),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: Icon(icon, color: purple, size: 25),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      onChanged: field.didChange,
-                      keyboardType: keyboardType,
-                      textCapitalization: isPhone
-                          ? TextCapitalization.none
-                          : TextCapitalization.words,
-                      textInputAction: isPhone
-                          ? TextInputAction.done
-                          : TextInputAction.next,
-                      autofillHints: [autofillHint],
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: purple,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: label,
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
-                        floatingLabelStyle: theme.textTheme.bodyLarge?.copyWith(
-                          fontSize: 18,
-                          color: purple,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        hintText: hint,
-                        hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                          color: const Color(0xFF71677D),
-                        ),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (field.hasError || helper != null)
-              Padding(
-                padding: const EdgeInsets.only(left: 12, top: 5),
-                child: Text(
-                  field.errorText ?? helper ?? '',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: field.hasError
-                        ? theme.colorScheme.error
-                        : const Color(0xFF514467),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}

@@ -1,31 +1,174 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
-class LoginScreen extends StatelessWidget {
+import 'mira_background.dart';
+import 'profile_text_field.dart';
+import 'verification_screen.dart';
+
+class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
   @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  String? _validatePhone(String? value) {
+    final phone = (value ?? '').replaceAll(RegExp(r'[\s()-]'), '');
+
+    if (phone.isEmpty) return 'Enter your mobile number.';
+    if (!RegExp(r'^(?:\+90|0)?5[0-9]{9}$').hasMatch(phone)) {
+      return 'Enter a mobile number like +90 532 123 45 67.';
+    }
+    return null;
+  }
+
+  void _continue() {
+    if (!_formKey.currentState!.validate()) return;
+
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const VerificationScreen(),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const darkPurple = Color(0xFF30106D);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Log In')),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text(
-            'Enter your mobile number',
-            style: Theme.of(context).textTheme.headlineSmall,
+      body: CustomPaint(
+        painter: MiraBackground(),
+        child: SafeArea(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              Container(
+                alignment: Alignment.topCenter,
+                padding: const EdgeInsets.fromLTRB(16, 34, 16, 90),
+                decoration: const BoxDecoration(
+                  image: DecorationImage(
+                    image: AssetImage('assets/mira/landscape.png'),
+                    fit: BoxFit.fill,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    SvgPicture.asset(
+                      'assets/mira/logo.svg',
+                      width: 108,
+                      height: 108,
+                      excludeFromSemantics: true,
+                    ),
+                    Text(
+                      'MIRA',
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        color: darkPurple,
+                        fontWeight: FontWeight.w700,
+                        height: 1.12,
+                      ),
+                    ),
+                    Text(
+                      'Mind & Recall Assistant',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: darkPurple,
+                      ),
+                    ),
+                    const SizedBox(height: 15),
+                    Text(
+                      'Gentle reminders\nfor brighter days.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: darkPurple,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ProfileTextField(
+                        label: 'Mobile phone number',
+                        hint: '+90 5XX XXX XX XX',
+                        icon: Icons.phone,
+                        keyboardType: TextInputType.phone,
+                        autofillHint: AutofillHints.telephoneNumber,
+                        validator: _validatePhone,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'We’ll send a verification code to your phone.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: darkPurple,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      FilledButton(
+                        onPressed: _continue,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(58),
+                          backgroundColor: const Color(0xFF533383),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Row(
+                          children: [
+                            SizedBox(width: 24),
+                            Expanded(
+                              child: Text(
+                                'Continue',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Icon(Icons.arrow_forward_rounded, size: 24),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Text('Don’t have an account?'),
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text(
+                              'Sign Up',
+                              style: TextStyle(
+                                color: darkPurple,
+                                fontWeight: FontWeight.w700,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          const TextField(
-            keyboardType: TextInputType.phone,
-            autofillHints: [AutofillHints.telephoneNumber],
-            decoration: InputDecoration(
-              labelText: 'Mobile phone number',
-              hintText: '+90 5XX XXX XX XX',
-              prefixIcon: Icon(Icons.phone_outlined),
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
