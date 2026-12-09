@@ -39,18 +39,28 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final screenSize = MediaQuery.sizeOf(context);
+    final logoSize = (screenSize.width * 0.29).clamp(100.0, 140.0).toDouble();
     const darkPurple = Color(0xFF30106D);
 
     return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 0,
+        backgroundColor: const Color(0xFFF6F2FD),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        automaticallyImplyLeading: false,
+      ),
       body: CustomPaint(
-        painter: MiraBackground(),
+        painter: const MiraBackground(bottomWaveScale: 1.6),
         child: SafeArea(
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
               Container(
                 alignment: Alignment.topCenter,
-                padding: const EdgeInsets.fromLTRB(16, 34, 16, 90),
+                constraints: BoxConstraints(minHeight: screenSize.height * 0.51),
+                padding: const EdgeInsets.fromLTRB(16, 40, 16, 80),
                 decoration: const BoxDecoration(
                   image: DecorationImage(
                     image: AssetImage('assets/mira/landscape.png'),
@@ -61,8 +71,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     SvgPicture.asset(
                       'assets/mira/logo.svg',
-                      width: 108,
-                      height: 108,
+                      width: logoSize,
+                      height: logoSize,
                       excludeFromSemantics: true,
                     ),
                     Text(
@@ -154,9 +164,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: const Text(
                               'Sign Up',
                               style: TextStyle(
-                                color: darkPurple,
+                                color: Color(0xFF6326C4),
                                 fontWeight: FontWeight.w700,
                                 decoration: TextDecoration.underline,
+                                decorationColor: Color(0xFF6326C4),
+                                decorationThickness: 1.5,
                               ),
                             ),
                           ),

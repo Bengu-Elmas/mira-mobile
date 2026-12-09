@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 class MiraBackground extends CustomPainter {
-  MiraBackground();
+  final double bottomWaveScale;
+
+  const MiraBackground({this.bottomWaveScale = 1.0});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -39,6 +41,10 @@ class MiraBackground extends CustomPainter {
     canvas.drawPath(topBack, backPaint);
     canvas.drawPath(topFront, topPaint);
 
+    canvas.save();
+    canvas.translate(0, h * (1 - bottomWaveScale));
+    canvas.scale(1.0, bottomWaveScale);
+
     final bottomBack = Path()
       ..moveTo(0, h - 60)
       ..cubicTo(w * 0.14, h - 58, w * 0.18, h - 12, w * 0.34, h - 23)
@@ -66,8 +72,10 @@ class MiraBackground extends CustomPainter {
 
     canvas.drawPath(bottomBack, backPaint);
     canvas.drawPath(bottomFront, bottomPaint);
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(MiraBackground oldDelegate) => false;
+  bool shouldRepaint(MiraBackground oldDelegate) =>
+      oldDelegate.bottomWaveScale != bottomWaveScale;
 }

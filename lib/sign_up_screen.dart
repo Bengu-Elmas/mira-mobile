@@ -12,6 +12,13 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
+  static const policyLinkStyle = TextStyle(
+    color: Color(0xFF6326C4),
+    fontWeight: FontWeight.w700,
+    decoration: TextDecoration.underline,
+    decorationColor: Color(0xFF6326C4),
+    decorationThickness: 1.5,
+  );
   final _formKey = GlobalKey<FormState>();
   DateTime? _birthDate;
 
@@ -331,9 +338,26 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     checkboxShape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(5),
                     ),
-                    title: const Text(
-                      'I agree to the Terms of Service and Privacy Policy.',
-                      style: TextStyle(fontSize: 14, color: Color(0xFF301E49)),
+                    title: Text.rich(
+                      TextSpan(
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF301E49),
+                        ),
+                        children: [
+                          const TextSpan(text: 'I agree to the '),
+                          TextSpan(
+                            text: 'Terms of Service',
+                            style: policyLinkStyle,
+                          ),
+                          const TextSpan(text: ' and '),
+                          TextSpan(
+                            text: 'Privacy Policy',
+                            style: policyLinkStyle,
+                          ),
+                          const TextSpan(text: '.'),
+                        ],
+                      ),
                     ),
                     subtitle: field.hasError
                         ? Text(
