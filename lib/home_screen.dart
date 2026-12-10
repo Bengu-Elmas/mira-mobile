@@ -7,7 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'add_reminder_screen.dart';
 import 'login_screen.dart' show LoginScreen;
 import 'mira_preferences.dart';
-
+import 'services/auth_service.dart';
 part 'settings_screen.dart';
 
 part 'reminder_list_screen.dart';
