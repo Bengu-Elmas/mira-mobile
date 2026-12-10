@@ -15,7 +15,7 @@ class _ReminderListScreen extends StatelessWidget {
   final Widget bar;
   final ValueChanged<Reminder> onEdit, onToggle;
 
-  static const _title = TextStyle(
+  static TextStyle get _title => TextStyle(
     color: _ink, fontSize: 22, fontWeight: FontWeight.w700, height: 1.2,
   );
 
@@ -24,25 +24,25 @@ class _ReminderListScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(15, 16, 15, 17),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(15),
-        gradient: const LinearGradient(
-          colors: [Color(0xFFF2EFFC), Color(0xFFEAE4FC)],
+        gradient: LinearGradient(
+          colors: [miraPrefs.tint, (miraPrefs.dark ? Color(0xFF392952) : Color(0xFFEAE4FC))],
         ),
         boxShadow: const [BoxShadow(color: Color(0x126445A8), blurRadius: 15)],
       ),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${_fullDays[date.weekday - 1]}, ${date.day} ${_months[date.month - 1]}',
-            style: const TextStyle(color: _muted, fontSize: 13)),
+            style: TextStyle(color: _muted, fontSize: 13)),
           const SizedBox(height: 10),
           Row(children: [
             _CategoryLogo(index, size: 56),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Today’s progress', style: TextStyle(
+              Text('Today’s progress', style: TextStyle(
                 color: _ink, fontSize: 18, fontWeight: FontWeight.w700, height: 1.2)),
               const SizedBox(height: 5),
               Text('$count of $total reminders completed',
-                style: const TextStyle(color: _muted, fontSize: 12)),
+                style: TextStyle(color: _muted, fontSize: 12)),
             ])),
           ]),
         ])),
@@ -50,19 +50,21 @@ class _ReminderListScreen extends StatelessWidget {
         SizedBox.square(dimension: 66, child: Stack(alignment: Alignment.center, children: [
           Positioned.fill(child: CircularProgressIndicator(
             strokeWidth: 8, strokeCap: StrokeCap.round,
-            color: _purple, backgroundColor: const Color(0xFFDBD2F2),
+            color: _purple, backgroundColor: miraPrefs.tint,
             value: total == 0 ? 0 : count / total,
           )),
           Padding(padding: const EdgeInsets.all(6), child: FittedBox(
             fit: BoxFit.scaleDown, child: Text('$count/$total',
-              style: const TextStyle(color: _ink, fontSize: 18, fontWeight: FontWeight.w700)))),
+              style: TextStyle(color: _ink, fontSize: 18, fontWeight: FontWeight.w700)))),
         ])),
       ]),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MiraDisplay(builder: _content);
+
+  Widget _content(BuildContext context) {
     final index = reminderCategories.indexOf(category);
     bool due(Reminder r) => r.days.contains(_weekdays[date.weekday - 1]);
     final today = items.where(due).toList();
@@ -73,7 +75,7 @@ class _ReminderListScreen extends StatelessWidget {
       edit: () => onEdit(r), toggle: due(r) ? () => onToggle(r) : null,
     );
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFCFF),
+      backgroundColor: miraPrefs.page,
       bottomNavigationBar: bar,
       body: SafeArea(bottom: false, child: ListView(
         padding: const EdgeInsets.fromLTRB(15, 8, 15, 26),
@@ -81,26 +83,26 @@ class _ReminderListScreen extends StatelessWidget {
           Row(children: [
             IconButton(tooltip: 'Back', onPressed: () => Navigator.pop(context),
               padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _purple, size: 21)),
-            Material(color: const Color(0xFFF2EEFB), borderRadius: BorderRadius.circular(9),
+              icon: Icon(Icons.arrow_back_ios_new_rounded, color: _purple, size: 21)),
+            Material(color: miraPrefs.tint, borderRadius: BorderRadius.circular(9),
               child: IconButton(tooltip: 'Home', onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.home_outlined, size: 26, color: Color(0xFF29105E)))),
+                icon: Icon(Icons.home_outlined, size: 26, color: miraPrefs.ink))),
             const SizedBox(width: 12),
             Expanded(child: Text(category, style: _title)),
           ]),
           const SizedBox(height: 11),
           _progress(index, today.where(done.contains).length, today.length),
           const SizedBox(height: 22),
-          const Text('Today’s reminders', style: _title),
+          Text('Today’s reminders', style: _title),
           const SizedBox(height: 12),
           if (today.isEmpty)
-            const Padding(padding: EdgeInsets.symmetric(vertical: 20),
+            Padding(padding: EdgeInsets.symmetric(vertical: 20),
               child: Text('No reminders scheduled for today.',
                 textAlign: TextAlign.center, style: TextStyle(color: _muted))),
           ...today.map(card),
           if (later.isNotEmpty) ...[
             const SizedBox(height: 15),
-            const Text('Other days', style: _title),
+            Text('Other days', style: _title),
             const SizedBox(height: 12),
             ...later.map(card),
           ],
@@ -132,7 +134,7 @@ class _ReminderCard extends StatelessWidget {
         : name.contains('book') ? Icons.menu_book_rounded : Icons.forum_rounded;
     return Container(
       width: 58, height: 58, alignment: Alignment.center,
-      decoration: BoxDecoration(color: const Color(0xFFFAF8FF),
+      decoration: BoxDecoration(color: miraPrefs.tint,
         borderRadius: BorderRadius.circular(9)),
       child: group != 0 ? Icon(icon, size: 33, color: _purple)
           : Transform.rotate(angle: -.785398, child: Container(
@@ -158,9 +160,9 @@ class _ReminderCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.fromLTRB(12, 5, 8, 5),
       decoration: BoxDecoration(
-        color: completed ? const Color(0xFFEBE2FF) : Colors.white,
+        color: completed ? (miraPrefs.dark ? Color(0xFF392952) : Color(0xFFEBE2FF)) : miraPrefs.card,
         border: Border.all(
-          color: completed ? const Color(0xFFB59AEF) : const Color(0xFFC6B5E5),
+          color: completed ? miraPrefs.edge : miraPrefs.edge,
           width: 1.3,
         ),
         borderRadius: BorderRadius.circular(16),
@@ -170,10 +172,10 @@ class _ReminderCard extends StatelessWidget {
         _symbol(),
         const SizedBox(width: 13),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(item.name, style: const TextStyle(
+          Text(item.name, style: TextStyle(
             color: _ink, fontWeight: FontWeight.w700, fontSize: 16, height: 1.25)),
           const SizedBox(height: 5),
-          Text(detail, style: const TextStyle(color: Color(0xFF594D72), fontSize: 13)),
+          Text(detail, style: TextStyle(color: miraPrefs.muted, fontSize: 13)),
           if (!completed) ...[
             const SizedBox(height: 12),
             Row(children: [
@@ -182,7 +184,7 @@ class _ReminderCard extends StatelessWidget {
               const SizedBox(width: 4),
               Expanded(child: Text(today ? 'Reminder set for $time'
                   : _weekdays.where(item.days.contains).join(' · '),
-                style: const TextStyle(color: Color(0xFF594D72), fontSize: 11))),
+                style: TextStyle(color: miraPrefs.muted, fontSize: 11))),
             ]),
           ],
         ])),
@@ -194,22 +196,22 @@ class _ReminderCard extends StatelessWidget {
               onPressed: toggle, padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 48, minHeight: 44),
               icon: Icon(completed ? Icons.check_circle_rounded : Icons.circle_outlined,
-                color: completed ? _purple : const Color(0xFF8871B8), size: 34),
+                color: completed ? _purple : miraPrefs.accent, size: 34),
             )),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(color: const Color(0xFFDFD1FF),
+            decoration: BoxDecoration(color: miraPrefs.tint,
               borderRadius: BorderRadius.circular(16)),
             child: Text(status, textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF482095), fontSize: 10, fontWeight: FontWeight.w600)),
+              style: TextStyle(color: miraPrefs.accent, fontSize: 10, fontWeight: FontWeight.w600)),
           ),
           OutlinedButton.icon(
             onPressed: edit, icon: const Icon(Icons.edit_rounded, size: 16),
             label: const Text('Edit', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(72, 29), foregroundColor: const Color(0xFF5C2AC0),
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFAC94DB)),
+              minimumSize: const Size(72, 29), foregroundColor: miraPrefs.accent,
+              backgroundColor: miraPrefs.card,
+              side: BorderSide(color: miraPrefs.edge),
               padding: const EdgeInsets.symmetric(horizontal: 5),
             ),
           ),

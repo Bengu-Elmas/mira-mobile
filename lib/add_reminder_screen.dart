@@ -1,3 +1,4 @@
+import 'mira_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart' as cupertino;
 
@@ -6,13 +7,13 @@ Future<bool> confirmDiscardChanges(BuildContext context) async {
   final leave = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
-      backgroundColor: const Color(0xFFFBF9FF),
+      backgroundColor: miraPrefs.page,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       scrollable: true,
-      title: const Text('Leave without saving?',
-        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF190C40))),
-      content: const Text('You will lose your changes if you leave now.',
-        style: TextStyle(fontSize: 18, height: 1.4)),
+      title: Text('Leave without saving?',
+        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: miraPrefs.ink)),
+      content: Text('You will lose your changes if you leave now.',
+        style: TextStyle(fontSize: 18, height: 1.4, color: miraPrefs.ink)),
       actions: [
         SizedBox(width: double.infinity, child: FilledButton(
           onPressed: () => Navigator.pop(dialog, false),
@@ -22,7 +23,7 @@ Future<bool> confirmDiscardChanges(BuildContext context) async {
         )),
         SizedBox(width: double.infinity, child: TextButton(
           onPressed: () => Navigator.pop(dialog, true),
-          style: TextButton.styleFrom(foregroundColor: const Color(0xFFAA1838),
+          style: TextButton.styleFrom(foregroundColor: miraPrefs.danger,
             minimumSize: const Size(0, 50)),
           child: const Text('Leave without saving', style: TextStyle(fontSize: 17)),
         )),
@@ -129,8 +130,8 @@ class _TimeWheelState extends State<_TimeWheel> {
                       ? FontWeight.w700
                       : FontWeight.w500,
                   color: i == _selected
-                      ? const Color(0xFF492291)
-                      : const Color(0xFF8D7DA8),
+                      ? miraPrefs.accent
+                      : miraPrefs.muted,
                 ),
               ),
             ),
@@ -148,14 +149,14 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     final initial = _selectedTime ?? TimeOfDay.now();
     final use24 = widget.use24Hours;
     var draft = initial;
-    const purple = Color(0xFF542BC4);
-    const ink = Color(0xFF29105E);
+    final purple = miraPrefs.accent;
+    final ink = miraPrefs.ink;
 
     final picked = await showDialog<TimeOfDay>(
       context: context,
-      builder: (dialogContext) {
+      builder: (outer) => MiraDisplay(builder: (dialogContext) {
         return Dialog(
-          backgroundColor: const Color(0xFFFAF7FF),
+          backgroundColor: miraPrefs.page,
           insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
@@ -173,13 +174,13 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEDE5FA),
+                          color: miraPrefs.tint,
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.access_time_rounded, color: purple),
+                        child: Icon(Icons.access_time_rounded, color: purple),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Select Time',
                           style: TextStyle(
@@ -191,7 +192,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                       ),
                       IconButton(
                         tooltip: 'Close',
-                        icon: const Icon(Icons.close_rounded, color: purple),
+                        icon: Icon(Icons.close_rounded, color: purple),
                         onPressed: () => Navigator.of(dialogContext).pop(),
                       ),
                     ],
@@ -218,7 +219,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                             },
                           ),
                         ),
-                        const SizedBox(
+                        SizedBox(
                           width: 22,
                           child: Center(
                             child: Text(
@@ -227,7 +228,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                                 fontSize: 24,
                                 height: 1,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF35166D),
+                                color: miraPrefs.ink,
                               ),
                             ),
                           ),
@@ -243,7 +244,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                         ),
                         if (!use24) ...[
                           const SizedBox(width: 8),
-                          const VerticalDivider(width: 1, color: Color(0xFFE7E0EF)),
+                          VerticalDivider(width: 1, color: miraPrefs.edge),
                           const SizedBox(width: 8),
                           Expanded(
                             child: _TimeWheel(
@@ -268,12 +269,12 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(0, 48),
                             foregroundColor: purple,
-                            side: const BorderSide(color: purple),
+                            side: BorderSide(color: purple),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          child: const Text('Cancel'),
+                          child: Text('Cancel', style: TextStyle(color: miraPrefs.accent)),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -282,7 +283,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                           onPressed: () => Navigator.of(dialogContext).pop(draft),
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(0, 48),
-                            backgroundColor: purple,
+                            backgroundColor: miraPrefs.button,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -298,7 +299,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
             ),
           ),
         );
-      },
+      }),
     );
 
     if (picked == null || !mounted) return;
@@ -349,15 +350,15 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     final remove = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        backgroundColor: const Color(0xFFFBF9FD),
-        title: const Text('Delete reminder?'),
+        backgroundColor: miraPrefs.page,
+        title: Text('Delete reminder?', style: TextStyle(color: miraPrefs.ink)),
         content: SingleChildScrollView(child: Text(
-          'Delete “${widget.original!.name}” for all repeat days? This cannot be undone.')),
+          'Delete “${widget.original!.name}” for all repeat days? This cannot be undone.', style: TextStyle(color: miraPrefs.ink))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel')),
+            child: Text('Cancel', style: TextStyle(color: miraPrefs.accent))),
           FilledButton(onPressed: () => Navigator.pop(dialog, true),
-            style: FilledButton.styleFrom(backgroundColor: purple),
+            style: FilledButton.styleFrom(backgroundColor: miraPrefs.button),
             child: const Text('Yes, delete')),
         ],
       ),
@@ -371,7 +372,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     final save = FilledButton.icon(
       onPressed: _save,
       style: FilledButton.styleFrom(
-        backgroundColor: purple, foregroundColor: Colors.white,
+        backgroundColor: miraPrefs.button, foregroundColor: Colors.white,
         minimumSize: const Size(0, 58),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -385,7 +386,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     final delete = OutlinedButton.icon(
       onPressed: _confirmDelete,
       style: OutlinedButton.styleFrom(
-        foregroundColor: purple, side: const BorderSide(color: Color(0xFF9780C6)),
+        foregroundColor: purple, side: BorderSide(color: miraPrefs.edge),
         minimumSize: const Size(0, 58),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -417,11 +418,12 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     final result = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      backgroundColor: miraPrefs.card,
       builder: (sheet) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final name in reminderCategories)
             ListTile(
-              title: Text(name),
+              title: Text(name, style: TextStyle(color: miraPrefs.ink)),
               selected: name == _category,
               onTap: () => Navigator.pop(sheet, name),
             ),
@@ -451,27 +453,27 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     ));
   }
 
-  static const ink = Color(0xFF160F32);
-  static const purple = Color(0xFF6332E8);
-  static const fill = Color(0xFFF6F2FC);
-  static const line = Color(0xFFDBD2E9);
-  static const muted = Color(0xFF817398);
+  static Color get ink => miraPrefs.ink;
+  static Color get purple => miraPrefs.accent;
+  static Color get fill => miraPrefs.tint;
+  static Color get line => miraPrefs.edge;
+  static Color get muted => miraPrefs.muted;
 
   Widget _label(String title) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
-    child: Text(title, style: const TextStyle(
+    child: Text(title, style: TextStyle(
       color: ink, fontSize: 16, fontWeight: FontWeight.w700,
     )),
   );
 
   InputDecoration _decoration(String hint) {
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: line),
+      borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: line),
     );
     return InputDecoration(
-      hintText: hint, hintStyle: const TextStyle(color: muted, fontSize: 15),
+      hintText: hint, hintStyle: TextStyle(color: muted, fontSize: 15),
       filled: true, fillColor: fill, border: border, enabledBorder: border,
-      focusedBorder: border.copyWith(borderSide: const BorderSide(color: purple)),
+      focusedBorder: border.copyWith(borderSide: BorderSide(color: purple)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     );
   }
@@ -482,26 +484,28 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(50), backgroundColor: fill,
-        side: const BorderSide(color: line), foregroundColor: ink,
+        side: BorderSide(color: line), foregroundColor: ink,
         padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       child: Row(children: [
         Container(width: 36, height: 36, alignment: Alignment.center,
-          decoration: BoxDecoration(color: clock ? const Color(0xFFEBE3F8) : fill,
+          decoration: BoxDecoration(color: clock ? miraPrefs.tint : fill,
             borderRadius: BorderRadius.circular(8)),
           child: Image.asset(asset, width: clock ? 36 : 25, excludeFromSemantics: true)),
         const SizedBox(width: 12),
         Expanded(child: Text(text, style: TextStyle(fontSize: 16,
           color: selected ? ink : muted,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w400))),
-        const Icon(Icons.chevron_right_rounded, color: muted, size: 22),
+        Icon(Icons.chevron_right_rounded, color: muted, size: 22),
       ]),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MiraDisplay(builder: _content);
+
+  Widget _content(BuildContext context) {
     final time = _selectedTime;
     final hour = time == null ? 0 : (time.hour + 11) % 12 + 1;
     final timeText = time == null ? 'Select time'
@@ -513,20 +517,20 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFFBF9FD),
+        backgroundColor: miraPrefs.page,
         body: SafeArea(child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
           children: [
             Row(children: [
               IconButton(tooltip: 'Back', onPressed: () => _leave(),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: muted)),
-              Material(color: const Color(0xFFECE5F9), borderRadius: BorderRadius.circular(9),
+                icon: Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: muted)),
+              Material(color: miraPrefs.tint, borderRadius: BorderRadius.circular(9),
                 child: IconButton(tooltip: 'Home', onPressed: () => _leave(home: true),
-                  icon: const Icon(Icons.home_outlined, size: 26, color: Color(0xFF29105E)))),
+                  icon: Icon(Icons.home_outlined, size: 26, color: miraPrefs.ink))),
               const SizedBox(width: 14),
               Expanded(child: Text(_editing ? 'Edit Reminder' : 'Create Reminder',
-                style: const TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w700))),
+                style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w700))),
             ]),
             const SizedBox(height: 24),
             _label('Reminder Name'),
@@ -550,8 +554,8 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 48), padding: EdgeInsets.zero,
                       foregroundColor: _selectedDays.contains(day) ? Colors.white : muted,
-                      backgroundColor: _selectedDays.contains(day) ? purple : fill,
-                      side: const BorderSide(color: line),
+                      backgroundColor: _selectedDays.contains(day) ? miraPrefs.button : fill,
+                      side: BorderSide(color: line),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
                     onPressed: () => setState(() {
                       if (!_selectedDays.remove(day)) _selectedDays.add(day);

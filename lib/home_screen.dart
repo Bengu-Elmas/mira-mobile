@@ -5,13 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'add_reminder_screen.dart';
+import 'login_screen.dart' show LoginScreen;
+import 'mira_preferences.dart';
+
+part 'settings_screen.dart';
 
 part 'reminder_list_screen.dart';
 part 'my_info_screen.dart';
 
-const _ink = Color(0xFF190C40);
-const _purple = Color(0xFF753AE6);
-const _muted = Color(0xFF71668A);
+Color get _ink => miraPrefs.ink;
+Color get _purple => miraPrefs.accent;
+Color get _muted => miraPrefs.muted;
 const _art = 'assets/mira/';
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = ['January', 'February', 'March', 'April', 'May', 'June',
@@ -39,9 +43,11 @@ void _success(BuildContext context, String message) {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.displayName = 'Elif'});
+  const HomeScreen({super.key, this.displayName = '', this.birthDate, this.gender});
 
   final String displayName;
+  final DateTime? birthDate;
+  final String? gender;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -58,7 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late DateTime _now;
   late Timer _clock;
-  bool _use24Hours = false;
+  bool get _use24Hours => miraPrefs.clock24;
   final List<Reminder> _reminders = [];
   // Each date has its own completion set, including for recurring reminders.
   final Map<DateTime, Set<Reminder>> _completed = {};
@@ -69,23 +75,17 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    miraPrefs.load();
     _now = DateTime.now();
-    _profile = _sampleInfo(widget.displayName);
-    const samples = [
-      ['Take Donepezil', 'Take Metoprolol', 'Take Atorvastatin'],
-      ['Breakfast', 'Drink water', 'Lunch', 'Afternoon snack', 'Dinner'],
-      ['Morning walk', 'Call my daughter', 'Listen to music', 'Read a book'],
-    ];
-    const completedCounts = [2, 3, 1];
-    for (var group = 0; group < samples.length; group++) {
-      for (var i = 0; i < samples[group].length; i++) {
-        final reminder = Reminder(name: samples[group][i],
-          time: TimeOfDay(hour: group == 0 ? [9, 9, 21][i] : 8 + i * 2, minute: 0), days: _weekdays.toSet(),
-          category: reminderCategories[group], description: group == 0 ? ['5 mg', '25 mg', '20 mg'][i] : '');
-        _reminders.add(reminder);
-        if (group == 0) _medications.add(reminder);
-        if (i < completedCounts[group]) _done.add(reminder);
-      }
+    _profile = _emptyInfo(widget.displayName);
+    final birth = widget.birthDate;
+    if (birth != null) {
+      final beforeBirthday = _now.month < birth.month ||
+          (_now.month == birth.month && _now.day < birth.day);
+      _profile.updateAll((key, value) => '');
+      _profile['Full name'] = widget.displayName.trim();
+      _profile['Age'] = (_now.year - birth.year - (beforeBirthday ? 1 : 0)).toString();
+      _profile['Gender'] = widget.gender ?? '';
     }
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       final next = DateTime.now();
@@ -102,8 +102,11 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  String _format(TimeOfDay time) => MaterialLocalizations.of(context)
-      .formatTimeOfDay(time, alwaysUse24HourFormat: _use24Hours);
+  String _format(TimeOfDay time) {
+    final hours = _use24Hours ? time.hour : (time.hour + 11) % 12 + 1;
+    final suffix = _use24Hours ? '' : time.hour < 12 ? ' AM' : ' PM';
+    return "${hours.toString().padLeft(_use24Hours ? 2 : 1, '0')}:${time.minute.toString().padLeft(2, '0')}$suffix";
+  }
 
   void _goHome() {
     final home = ModalRoute.of(context);
@@ -201,49 +204,25 @@ class _HomeScreenState extends State<HomeScreen> {
     ));
   }
 
-  void _settings() => showModalBottomSheet<void>(context: context, showDragHandle: true,
-    builder: (_) => StatefulBuilder(builder: (_, refresh) => SafeArea(
-      child: SwitchListTile(title: const Text('24-hour clock'), value: _use24Hours,
-        onChanged: (value) {
-          _change(() => _use24Hours = value);
-          refresh(() {});
-        }),
-    )));
+  void _settings() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _SettingsScreen(home: _goHome, add: () => _form()),
+    ));
+  }
 
-  Widget _bottomBar([String? category]) => DecoratedBox(
-        decoration: const BoxDecoration(color: Color(0xFFFBF9FE),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-          boxShadow: [BoxShadow(color: Color(0x147350A8), blurRadius: 18, offset: Offset(0,-4))]),
-        child: SafeArea(top: false, child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(children: [
-            Expanded(child: InkWell(onTap: category == null ? null : _goHome, child: Semantics(selected: true, child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.home_rounded, color: _purple, size: 29),
-              const Text('Home', style: TextStyle(color: _purple, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 3),
-              Container(width: 44, height: 3, decoration: BoxDecoration(color: _purple, borderRadius: BorderRadius.circular(3))),
-            ])))),
-            Flexible(flex: 2, child: FilledButton.icon(onPressed: () => _form(category: category),
-              style: FilledButton.styleFrom(backgroundColor: _purple, foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12), minimumSize: const Size.fromHeight(48)),
-              icon: const Icon(Icons.add, size: 25),
-              label: const Text('Add Reminder', textAlign: TextAlign.center,
-                style: TextStyle(fontWeight: FontWeight.w600)))),
-            Expanded(child: TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: _settings, child: const Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.settings_rounded, color: _muted, size: 26),
-              Text('Settings', style: TextStyle(color: _muted)),
-            ]))),
-          ]),
-        )),
-      );
+  Widget _bottomBar([String? category]) => _MiraNav(
+    home: _goHome, add: () => _form(category: category), settings: _settings,
+  );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MiraDisplay(builder: _content);
+
+  Widget _content(BuildContext context) {
     final today = _reminders.where((r) => r.days.contains(_weekdays[_now.weekday - 1])).toList();
     final greeting = _now.hour < 12 ? 'Good morning' : _now.hour < 18 ? 'Good afternoon' : 'Good evening';
     final u = (MediaQuery.sizeOf(context).width / 513).clamp(.63, .90).toDouble();
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFCFD),
+      backgroundColor: miraPrefs.page,
       bottomNavigationBar: _bottomBar(),
       body: SafeArea(bottom: false, child: ListView(
         padding: EdgeInsets.fromLTRB(20*u, 20*u, 20*u, 28*u),
@@ -257,11 +236,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ])),
             OutlinedButton.icon(onPressed: _info,
               icon: Icon(Icons.badge_outlined, size: 32*u), label: const Text('My Info'),
-              style: OutlinedButton.styleFrom(backgroundColor: const Color(0xFFF1EBFB), foregroundColor: _ink,
+              style: OutlinedButton.styleFrom(backgroundColor: miraPrefs.tint, foregroundColor: _ink,
                 minimumSize: Size(0, 60*u), padding: EdgeInsets.symmetric(horizontal: 17*u),
                 textStyle: TextStyle(fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
                   fontSize: 19*u, fontWeight: FontWeight.w700),
-                side: const BorderSide(color: Color(0xFFD8CBE6)),
+                side: BorderSide(color: miraPrefs.edge),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(21*u)))),
           ]),
           SizedBox(height: 18*u),
@@ -271,9 +250,12 @@ class _HomeScreenState extends State<HomeScreen> {
             alignment: Alignment.centerLeft,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(17*u),
-              image: const DecorationImage(image: AssetImage('${_art}home_landscape.png'), fit: BoxFit.fill)),
+              border: miraPrefs.contrast ? Border.all(color: _ink, width: 2) : null,
+              image: DecorationImage(
+                colorFilter: miraPrefs.dark ? const ColorFilter.mode(Color(0xCA24163C), BlendMode.srcATop) : null,
+                image: AssetImage('${_art}home_landscape.png'), fit: BoxFit.fill)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('$greeting, $firstName', style: TextStyle(fontSize: 31*u,
+              Text(firstName.isEmpty ? greeting : '$greeting, $firstName', style: TextStyle(fontSize: 31*u,
                 height: 1.15, fontWeight: FontWeight.w700, color: _ink)),
               SizedBox(height: 6*u),
               Text('${_fullDays[_now.weekday-1]}, ${_now.day} ${_months[_now.month-1]}',
@@ -290,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Today’s plan', style: TextStyle(color: _ink, fontSize: 33*u, height: 1.2, fontWeight: FontWeight.w700)),
             SizedBox(height: 4*u),
-            Text('${today.where(_done.contains).length} of ${today.length} tasks completed today',
+            Text(today.isEmpty ? 'No reminders for today' : '${today.where(_done.contains).length} of ${today.length} tasks completed today',
               style: TextStyle(color: _muted, fontSize: 19*u)),
           ])),
           SizedBox(height: 16*u),
@@ -316,9 +298,11 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final u = unit;
     return Padding(padding: EdgeInsets.only(bottom: 12*u), child: Material(
-      color: Colors.white, elevation: 2, shadowColor: const Color(0x26634A91),
+      color: miraPrefs.card, elevation: 2, shadowColor: const Color(0x26634A91),
       borderRadius: BorderRadius.circular(18*u), clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: onTap, child: Container(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(18*u),
+          border: miraPrefs.contrast ? Border.all(color: _ink, width: 2) : null),
         constraints: BoxConstraints(minHeight: 136*u),
         padding: EdgeInsets.symmetric(horizontal: 17*u, vertical: 13*u),
         child: Row(children: [
@@ -333,7 +317,7 @@ class _PlanCard extends StatelessWidget {
           SizedBox.square(dimension: 78*u, child: Stack(alignment: Alignment.center, children: [
             Positioned.fill(child: CircularProgressIndicator(
               value: total == 0 ? 0 : complete/total, strokeWidth: 8*u,
-              strokeCap: StrokeCap.round, color: _purple, backgroundColor: const Color(0xFFECE2FA))),
+              strokeCap: StrokeCap.round, color: _purple, backgroundColor: miraPrefs.tint)),
             Text('$complete/$total', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 21*u, color: _ink)),
           ])),
           SizedBox(width: 12*u),

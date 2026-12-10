@@ -1,6 +1,7 @@
+import 'mira_preferences.dart';
 import 'mira_background.dart';
 import 'package:flutter/material.dart';
-import 'login_screen.dart';
+import 'policy_screen.dart';
 import 'profile_text_field.dart';
 import 'verification_screen.dart';
 
@@ -12,13 +13,8 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  static const policyLinkStyle = TextStyle(
-    color: Color(0xFF6326C4),
-    fontWeight: FontWeight.w700,
-    decoration: TextDecoration.underline,
-    decorationColor: Color(0xFF6326C4),
-    decorationThickness: 1.5,
-  );
+  String _name = '';
+  String? _gender;
   final _formKey = GlobalKey<FormState>();
   DateTime? _birthDate;
 
@@ -38,12 +34,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MiraDisplay(builder: _content);
+
+  Widget _content(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
         body: CustomPaint(
-          painter: MiraBackground(),
+          painter: miraPrefs.dark ? null : const MiraBackground(),
           child: SafeArea(
         child: Form(
           key: _formKey,
@@ -60,7 +58,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.chevron_left_rounded,
                           size: 32,
                           color: Color(0xFF49158D),
@@ -99,7 +97,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               Text(
                 'Create an Account',
                 style: theme.textTheme.headlineMedium?.copyWith(
-                  color: const Color(0xFF29105E),
+                  color: miraPrefs.ink,
                   fontWeight: FontWeight.w800,
                   height: 1.15,
                 ),
@@ -108,7 +106,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               Text(
                 'A caregiver or family member can help set up this account.',
                 style: theme.textTheme.bodyLarge?.copyWith(
-                  color: const Color(0xFF514467),
+                  color: miraPrefs.muted,
                   height: 1.35,
                 ),
               ),
@@ -116,6 +114,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ProfileTextField(
                 label: 'Patient’s full name',
                 hint: 'Enter full name',
+                onChanged: (value) => _name = value.trim(),
                 icon: Icons.person_outline,
                 keyboardType: TextInputType.name,
                 autofillHint: AutofillHints.name,
@@ -133,19 +132,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 builder: (field) {
                   const purple = Color(0xFF602BE9);
-                  const darkPurple = Color(0xFF30106D);
-                  const lightPurple = Color(0xFFEAE0FA);
+                  final darkPurple = miraPrefs.ink;
+                  final lightPurple = miraPrefs.tint;
                   const options = ['Female', 'Male', 'Other'];
 
                   return Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFAF7FF),
+                      color: miraPrefs.page,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: field.hasError
                             ? theme.colorScheme.error
-                            : const Color(0xFFDDD5E8),
+                            : miraPrefs.edge,
                       ),
                     ),
                     child: Row(
@@ -159,7 +158,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             color: lightPurple,
                             borderRadius: BorderRadius.circular(9),
                           ),
-                          child: const Text(
+                          child: Text(
                             '⚥',
                             style: TextStyle(
                               fontSize: 28,
@@ -173,7 +172,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Gender',
                                 style: TextStyle(
                                   color: darkPurple,
@@ -191,7 +190,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                         child: Semantics(
                                           selected: field.value == option,
                                           child: TextButton(
-                                            onPressed: () => field.didChange(option),
+                                            onPressed: () { _gender = option; field.didChange(option); },
                                             style: TextButton.styleFrom(
                                               backgroundColor: field.value == option
                                                   ? purple
@@ -235,9 +234,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFAF7FF),
+                    color: miraPrefs.page,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFDDD5E8)),
+                    border: Border.all(color: miraPrefs.edge),
                   ),
                   child: Row(
                     children: [
@@ -246,12 +245,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         height: 44,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEAE0FA),
+                          color: miraPrefs.tint,
                           borderRadius: BorderRadius.circular(9),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.date_range_outlined,
-                          color: Color(0xFF30106D),
+                          color: miraPrefs.ink,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -259,10 +258,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Date of birth',
                               style: TextStyle(
-                                color: Color(0xFF30106D),
+                                color: miraPrefs.ink,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -276,22 +275,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   '${_birthDate!.year}',
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 color: _birthDate == null
-                                    ? const Color(0xFF71677D)
-                                    : const Color(0xFF301E49),
+                                    ? miraPrefs.muted
+                                    : miraPrefs.ink,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.calendar_today_outlined,
                         size: 19,
-                        color: Color(0xFF594674),
+                        color: miraPrefs.muted,
                       ),
-                      const Icon(
+                      Icon(
                         Icons.keyboard_arrow_down_rounded,
                         size: 20,
-                        color: Color(0xFF594674),
+                        color: miraPrefs.muted,
                       ),
                     ],
                   ),
@@ -304,7 +303,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 icon: Icons.phone,
                 keyboardType: TextInputType.phone,
                 autofillHint: AutofillHints.telephoneNumber,
-                helper: 'We’ll send a code to verify this number.',
+                helper: 'You’ll see a demo code on the next screen.',
                 validator: (value) {
                   final phone = (value ?? '').replaceAll(RegExp(r'[\s()-]'), '');
 
@@ -323,42 +322,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ? null
                     : 'Please accept the terms to continue.',
                 builder: (field) {
-                  return CheckboxListTile(
-                    value: field.value ?? false,
-                    onChanged: (value) => field.didChange(value ?? false),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    contentPadding: EdgeInsets.zero,
-                    activeColor: const Color(0xFF602BE9),
-                    checkboxShape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    title: Text.rich(
-                      TextSpan(
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF301E49),
-                        ),
-                        children: [
-                          const TextSpan(text: 'I agree to the '),
-                          TextSpan(
-                            text: 'Terms of Service',
-                            style: policyLinkStyle,
-                          ),
-                          const TextSpan(text: ' and '),
-                          TextSpan(
-                            text: 'Privacy Policy',
-                            style: policyLinkStyle,
-                          ),
-                          const TextSpan(text: '.'),
-                        ],
-                      ),
-                    ),
-                    subtitle: field.hasError
-                        ? Text(
-                      field.errorText!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    )
-                        : null,
+                  return TermsAgreement(
+                    accepted: field.value ?? false,
+                    onChanged: (value) => field.didChange(value),
+                    error: field.errorText,
                   );
                 },
               ),
@@ -388,7 +355,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => const VerificationScreen(),
+                      builder: (_) => VerificationScreen(name: _name, birthDate: _birthDate, gender: _gender),
                     ),
                   );
                 },

@@ -1,3 +1,4 @@
+import 'mira_preferences.dart';
 import 'package:flutter/material.dart';
 
 class ProfileTextField extends StatelessWidget {
@@ -9,6 +10,7 @@ class ProfileTextField extends StatelessWidget {
     required this.autofillHint,
     required this.validator,
     this.helper,
+    this.onChanged,
   });
 
   final String label;
@@ -18,10 +20,11 @@ class ProfileTextField extends StatelessWidget {
   final String autofillHint;
   final FormFieldValidator<String> validator;
   final String? helper;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    const purple = Color(0xFF30106D);
+    final purple = miraPrefs.accent;
     final theme = Theme.of(context);
     final isPhone = keyboardType == TextInputType.phone;
 
@@ -36,12 +39,12 @@ class ProfileTextField extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFAF7FF),
+                color: miraPrefs.page,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: field.hasError
                       ? theme.colorScheme.error
-                      : const Color(0xFFDDD5E8),
+                      : miraPrefs.edge,
                 ),
               ),
               child: Row(
@@ -51,7 +54,7 @@ class ProfileTextField extends StatelessWidget {
                     height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEAE0FA),
+                      color: miraPrefs.tint,
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: Icon(icon, color: purple, size: 25),
@@ -59,7 +62,10 @@ class ProfileTextField extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextField(
-                      onChanged: field.didChange,
+                      onChanged: (text) {
+                        field.didChange(text);
+                        onChanged?.call(text);
+                      },
                       keyboardType: keyboardType,
                       textCapitalization: isPhone
                           ? TextCapitalization.none
@@ -81,7 +87,7 @@ class ProfileTextField extends StatelessWidget {
                         ),
                         hintText: hint,
                         hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                          color: const Color(0xFF71677D),
+                          color: miraPrefs.muted,
                         ),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -102,7 +108,7 @@ class ProfileTextField extends StatelessWidget {
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: field.hasError
                         ? theme.colorScheme.error
-                        : const Color(0xFF514467),
+                        : miraPrefs.muted,
                   ),
                 ),
               ),
