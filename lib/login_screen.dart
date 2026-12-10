@@ -1,3 +1,5 @@
+import 'mira_preferences.dart';
+import 'policy_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -37,22 +39,24 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MiraDisplay(builder: _content);
+
+  Widget _content(BuildContext context) {
     final theme = Theme.of(context);
     final screenSize = MediaQuery.sizeOf(context);
     final logoSize = (screenSize.width * 0.29).clamp(100.0, 140.0).toDouble();
-    const darkPurple = Color(0xFF30106D);
+
 
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 0,
-        backgroundColor: const Color(0xFFF6F2FD),
+        backgroundColor: miraPrefs.page,
         elevation: 0,
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
       ),
       body: CustomPaint(
-        painter: const MiraBackground(bottomWaveScale: 1.6),
+        painter: miraPrefs.dark ? null : const MiraBackground(bottomWaveScale: 1.6),
         child: SafeArea(
           child: ListView(
             padding: EdgeInsets.zero,
@@ -78,7 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Text(
                       'MIRA',
                       style: theme.textTheme.displaySmall?.copyWith(
-                        color: darkPurple,
+                        color: const Color(0xFF30106D),
                         fontWeight: FontWeight.w700,
                         height: 1.12,
                       ),
@@ -86,7 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Text(
                       'Mind & Recall Assistant',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: darkPurple,
+                        color: const Color(0xFF30106D),
                       ),
                     ),
                     const SizedBox(height: 15),
@@ -94,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       'Gentle reminders\nfor brighter days.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleMedium?.copyWith(
-                        color: darkPurple,
+                        color: const Color(0xFF30106D),
                         fontWeight: FontWeight.w600,
                         height: 1.25,
                       ),
@@ -103,7 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 88),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -119,10 +123,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'We’ll send a verification code to your phone.',
+                        'You’ll see a demo code on the next screen.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: darkPurple,
+                          color: miraPrefs.muted,
                         ),
                       ),
                       const SizedBox(height: 22),
@@ -163,19 +167,20 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: () {
                               Navigator.of(context).pushNamed('/signup');
                             },
-                            child: const Text(
+                            child: Text(
                               'Sign Up',
                               style: TextStyle(
-                                color: Color(0xFF6326C4),
+                                color: miraPrefs.accent,
                                 fontWeight: FontWeight.w700,
                                 decoration: TextDecoration.underline,
-                                decorationColor: Color(0xFF6326C4),
+                                decorationColor: miraPrefs.accent,
                                 decorationThickness: 1.5,
                               ),
                             ),
                           ),
                         ],
                       ),
+                      const PrivacyLink(),
                     ],
                   ),
                 ),

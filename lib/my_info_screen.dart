@@ -1,27 +1,19 @@
 part of 'home_screen.dart';
 
-Map<String, String> _sampleInfo(String name) {
-  final full = name.trim();
-  return {
-    'Full name': full.isEmpty || full == 'Elif' ? 'Elif Demir' : full,
-    'Age': '72', 'Gender': 'Female',
-    'Address': '123 Example Street\nIstanbul, Türkiye',
-    'Name 1': 'Anna Demir', 'Relationship 1': 'Daughter', 'Phone 1': '+90 543 666 76 76',
-    'Name 2': 'Mehmet Demir', 'Relationship 2': 'Son', 'Phone 2': '+90 543 777 88 99',
-    'Conditions': 'Alzheimer’s disease · Coronary artery disease',
-    'Drug allergy': 'Penicillin', 'Food allergy': 'Peanuts',
-    'Hearing loss': 'Moderate, both ears (50 dB HL)',
-    'Eyesight': 'Nearsighted (myopia)',
-    'Right eye': '−2.00', 'Left eye': '−1.75',
-  };
-}
+Map<String, String> _emptyInfo(String name) => {
+  'Full name': name.trim(), 'Age': '', 'Gender': '', 'Address': '',
+  'Name 1': '', 'Relationship 1': '', 'Phone 1': '',
+  'Name 2': '', 'Relationship 2': '', 'Phone 2': '',
+  'Conditions': '', 'Drug allergy': '', 'Food allergy': '',
+  'Hearing loss': '', 'Eyesight': '', 'Right eye': '', 'Left eye': '',
+};
 
-const _infoBlue = Color(0xFF5031D8);
-const _infoLine = Color(0xFFDDD7EB);
-const _infoTint = Color(0xFFF0EBFE);
-const _infoRed = Color(0xFFD51D39);
-const _infoBold = TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w700, color: _ink);
-const _infoSmall = TextStyle(fontSize: 14, color: Color(0xFF514381), height: 1.4);
+Color get _infoBlue => miraPrefs.accent;
+Color get _infoLine => miraPrefs.edge;
+Color get _infoTint => miraPrefs.tint;
+Color get _infoRed => miraPrefs.danger;
+TextStyle get _infoBold => TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w700, color: _ink);
+TextStyle get _infoSmall => TextStyle(fontSize: 14, color: miraPrefs.muted, height: 1.4);
 
 Widget _infoHeading(String title) => Padding(
   padding: const EdgeInsets.only(top: 17, bottom: 8),
@@ -32,10 +24,10 @@ Widget _infoCard(Widget child, {bool emergency = false, bool profile = false}) {
   return Container(
     padding: const EdgeInsets.all(11),
     decoration: BoxDecoration(
-      color: emergency ? const Color(0xFFFFF2F5) : Colors.white,
-      gradient: profile ? const LinearGradient(
+      color: emergency ? miraPrefs.warning : miraPrefs.card,
+      gradient: profile ? LinearGradient(
         begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [Color(0xFFF4EFFF), Color(0xFFE8DEFF)]) : null,
+        colors: [miraPrefs.tint, (miraPrefs.dark ? Color(0xFF392952) : Color(0xFFE8DEFF))]) : null,
       borderRadius: BorderRadius.circular(12),
       border: Border.all(color: emergency ? const Color(0xFFF2C6CE) : _infoLine),
       boxShadow: const [BoxShadow(color: Color(0x09462684), blurRadius: 8, offset: Offset(0, 2))],
@@ -47,7 +39,7 @@ Widget _infoCard(Widget child, {bool emergency = false, bool profile = false}) {
 Widget _infoIcon(IconData icon, {bool red = false}) => Container(
   height: 50, width: 50,
   decoration: BoxDecoration(
-    color: red ? const Color(0xFFFFE1E9) : _infoTint,
+    color: red ? miraPrefs.warning : _infoTint,
     borderRadius: BorderRadius.circular(9),
   ),
   child: Icon(icon, size: 33, color: red ? _infoRed : _infoBlue),
@@ -110,9 +102,9 @@ class _MyInfoState extends State<_MyInfoScreen> {
 
   void _call(String name, String phone) {
     showDialog<void>(context: context, builder: (dialog) => AlertDialog(
-      backgroundColor: Colors.white,
-      title: const Text('Call preview'),
-      content: Text('$name\n$phone\n\nDemo only. No call was placed.'),
+      backgroundColor: miraPrefs.card,
+      title: Text('Call preview', style: TextStyle(color: _ink)),
+      content: Text('$name\n$phone\n\nDemo only. No call was placed.', style: TextStyle(color: _ink)),
       actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Close'))],
     ));
   }
@@ -144,7 +136,7 @@ class _MyInfoState extends State<_MyInfoScreen> {
   }
 
   ButtonStyle _buttonStyle(Color color) => FilledButton.styleFrom(
-    minimumSize: const Size(0, 46), backgroundColor: color, foregroundColor: Colors.white,
+    minimumSize: const Size(0, 46), backgroundColor: color == _infoRed ? const Color(0xFFB51635) : miraPrefs.button, foregroundColor: Colors.white,
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
   );
@@ -154,19 +146,19 @@ class _MyInfoState extends State<_MyInfoScreen> {
       _infoIcon(Icons.medical_services_rounded),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Conditions', style: _infoSmall),
+        Text('Conditions', style: _infoSmall),
         Text(field('Conditions')),
       ])),
     ]),
     for (final key in ['Drug allergy', 'Food allergy', 'Hearing loss', 'Eyesight', 'Right eye', 'Left eye']) ...[
-      const Divider(height: 28, color: _infoLine),
+      Divider(height: 28, color: _infoLine),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(flex: 3, child: Text(key, style: _infoSmall)),
         const SizedBox(width: 9),
         Expanded(flex: 7, child: Text(
           (key == 'Right eye' || key == 'Left eye') && data[key]!.isNotEmpty
               ? '${field(key)} D' : field(key),
-          style: const TextStyle(fontSize: 16, color: _ink),
+          style: TextStyle(fontSize: 16, color: _ink),
         )),
       ]),
     ],
@@ -203,13 +195,15 @@ class _MyInfoState extends State<_MyInfoScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MiraDisplay(builder: _content);
+
+  Widget _content(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDFCFF),
+      backgroundColor: miraPrefs.page,
       body: SafeArea(bottom: false, child: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(4, 7, 12, 6), child: Row(children: [
           IconButton(tooltip: 'Back', onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 21, color: _infoBlue)),
+            icon: Icon(Icons.arrow_back_ios_new_rounded, size: 21, color: _infoBlue)),
           IconButton.filledTonal(tooltip: 'Home', onPressed: () => Navigator.pop(context),
             style: IconButton.styleFrom(backgroundColor: _infoTint, foregroundColor: _ink,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
@@ -225,15 +219,15 @@ class _MyInfoState extends State<_MyInfoScreen> {
         Expanded(child: SingleChildScrollView(child: Column(children: [
           Padding(padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Important details about me', style: _infoSmall),
+              Text('Important details about me', style: _infoSmall),
               const SizedBox(height: 9),
               _infoCard(Row(children: [
                 const CircleAvatar(radius: 38, backgroundColor: Color(0xFFDCD0FA),
                   child: Icon(Icons.person_rounded, size: 70, color: Color(0xFF8560D9))),
                 const SizedBox(width: 13),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('My name is', style: _infoSmall),
-                  Text('${field("Full name")} 💜', style: _infoBold.copyWith(fontSize: 25)),
+                  Text('My name is', style: _infoSmall),
+                  Text(data['Full name']!.isEmpty ? 'Tap Edit to add your name' : '${field("Full name")} 💜', style: _infoBold.copyWith(fontSize: 25)),
                   const SizedBox(height: 5),
                   Text('Age: ${field("Age")}  ·  Gender: ${field("Gender")}',
                     style: _infoBold.copyWith(fontSize: 14)),
@@ -250,6 +244,9 @@ class _MyInfoState extends State<_MyInfoScreen> {
                   icon: const Icon(Icons.copy_rounded)),
               ])),
               _infoHeading('People I can call'),
+              if (data['Name 1']!.isEmpty && data['Name 2']!.isEmpty)
+                Padding(padding: const EdgeInsets.only(bottom: 12),
+                  child: Text('Tap Edit to add a contact.', style: _infoSmall)),
               for (final i in [1, 2]) if (data['Name $i']!.isNotEmpty) _contact(i),
               _infoCard(Row(children: [
                 _infoIcon(Icons.phone_in_talk_rounded, red: true),
@@ -265,7 +262,7 @@ class _MyInfoState extends State<_MyInfoScreen> {
               _infoHeading('Medical history'),
               _medicalHistory(),
               _infoHeading('Medications I take'),
-              if (selected.isEmpty) const Text('No medications selected.', style: _infoSmall),
+              if (selected.isEmpty) Text('No medications selected.', style: _infoSmall),
               for (final item in widget.health) if (selected.contains(item)) _medicine(item),
             ]),
           ),
@@ -364,7 +361,7 @@ class _EditInfoState extends State<_EditInfo> {
     final multiline = key == 'Address' || key == 'Conditions';
     return Padding(padding: const EdgeInsets.only(bottom: 14), child: TextFormField(
       initialValue: draft[key],
-      style: const TextStyle(fontSize: 17, color: _ink),
+      style: TextStyle(fontSize: 17, color: _ink),
       onChanged: (value) => setState(() {
         final text = value.trim();
         draft[key] = eye ? text.replaceFirst(RegExp(r'\s*[dD]$'), '') : text;
@@ -374,12 +371,12 @@ class _EditInfoState extends State<_EditInfo> {
       minLines: multiline ? 2 : 1, maxLines: multiline ? 4 : 1,
       decoration: InputDecoration(
         floatingLabelBehavior: FloatingLabelBehavior.always,
-        labelStyle: const TextStyle(fontSize: 19, color: Color(0xFF482884)),
+        labelStyle: TextStyle(fontSize: 19, color: miraPrefs.accent),
         suffixText: eye ? 'D' : null,
-        labelText: key, filled: true, fillColor: const Color(0xFFF6F2FF),
+        labelText: key, filled: true, fillColor: miraPrefs.tint,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(11)),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11),
-          borderSide: const BorderSide(color: Color(0xFFCFC3EB))),
+          borderSide: BorderSide(color: miraPrefs.edge)),
       ),
       validator: (raw) {
         final value = raw?.trim() ?? '';
@@ -405,16 +402,18 @@ class _EditInfoState extends State<_EditInfo> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MiraDisplay(builder: _content);
+
+  Widget _content(BuildContext context) {
     return PopScope<_InfoDraft>(
       canPop: !_changed,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _leave();
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFFDFCFF),
-        appBar: AppBar(leading: BackButton(onPressed: _leave), title: const Text('Edit My Information', style: _infoBold),
-          backgroundColor: const Color(0xFFFDFCFF), foregroundColor: _ink),
+        backgroundColor: miraPrefs.page,
+        appBar: AppBar(leading: BackButton(onPressed: _leave), title: Text('Edit My Information', style: _infoBold),
+          backgroundColor: miraPrefs.page, foregroundColor: _ink),
         body: SafeArea(top: false, child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 26),
@@ -427,7 +426,7 @@ class _EditInfoState extends State<_EditInfo> {
                 if (key == 'Name 2') _infoHeading('Contact 2'),
                 if (key == 'Conditions') _infoHeading('Medical history'),
                 if (key == 'Eyesight') _infoHeading('Eyesight'),
-                if (key == 'Right eye') const Padding(
+                if (key == 'Right eye') Padding(
                   padding: EdgeInsets.only(bottom: 12),
                   child: Text('Enter each eye’s prescription separately. Include the + or − sign. Leave it blank if you’re unsure.',
                     style: TextStyle(fontSize: 16, height: 1.4, color: _ink)),
@@ -435,7 +434,7 @@ class _EditInfoState extends State<_EditInfo> {
                 _input(key),
               ],
               _infoHeading('Medications I take'),
-              const Text('Choose which Medication & Health reminders to show here.',
+              Text('Choose which Medication & Health reminders to show here.',
                 style: _infoSmall),
               for (final item in widget.health)
                 CheckboxListTile(
@@ -454,7 +453,7 @@ class _EditInfoState extends State<_EditInfo> {
               FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check_rounded),
                 label: const Text('Save Changes'),
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54), backgroundColor: _infoBlue,
+                  minimumSize: const Size.fromHeight(54), backgroundColor: miraPrefs.button,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 )),
