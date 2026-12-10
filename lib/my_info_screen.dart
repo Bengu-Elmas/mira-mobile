@@ -1,0 +1,467 @@
+part of 'home_screen.dart';
+
+Map<String, String> _sampleInfo(String name) {
+  final full = name.trim();
+  return {
+    'Full name': full.isEmpty || full == 'Elif' ? 'Elif Demir' : full,
+    'Age': '72', 'Gender': 'Female',
+    'Address': '123 Example Street\nIstanbul, Türkiye',
+    'Name 1': 'Anna Demir', 'Relationship 1': 'Daughter', 'Phone 1': '+90 543 666 76 76',
+    'Name 2': 'Mehmet Demir', 'Relationship 2': 'Son', 'Phone 2': '+90 543 777 88 99',
+    'Conditions': 'Alzheimer’s disease · Coronary artery disease',
+    'Drug allergy': 'Penicillin', 'Food allergy': 'Peanuts',
+    'Hearing loss': 'Moderate, both ears (50 dB HL)',
+    'Eyesight': 'Nearsighted (myopia)',
+    'Right eye': '−2.00', 'Left eye': '−1.75',
+  };
+}
+
+const _infoBlue = Color(0xFF5031D8);
+const _infoLine = Color(0xFFDDD7EB);
+const _infoTint = Color(0xFFF0EBFE);
+const _infoRed = Color(0xFFD51D39);
+const _infoBold = TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w700, color: _ink);
+const _infoSmall = TextStyle(fontSize: 14, color: Color(0xFF514381), height: 1.4);
+
+Widget _infoHeading(String title) => Padding(
+  padding: const EdgeInsets.only(top: 17, bottom: 8),
+  child: Text(title, style: _infoBold.copyWith(fontSize: 19)),
+);
+
+Widget _infoCard(Widget child, {bool emergency = false, bool profile = false}) {
+  return Container(
+    padding: const EdgeInsets.all(11),
+    decoration: BoxDecoration(
+      color: emergency ? const Color(0xFFFFF2F5) : Colors.white,
+      gradient: profile ? const LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFFF4EFFF), Color(0xFFE8DEFF)]) : null,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: emergency ? const Color(0xFFF2C6CE) : _infoLine),
+      boxShadow: const [BoxShadow(color: Color(0x09462684), blurRadius: 8, offset: Offset(0, 2))],
+    ),
+    child: child,
+  );
+}
+
+Widget _infoIcon(IconData icon, {bool red = false}) => Container(
+  height: 50, width: 50,
+  decoration: BoxDecoration(
+    color: red ? const Color(0xFFFFE1E9) : _infoTint,
+    borderRadius: BorderRadius.circular(9),
+  ),
+  child: Icon(icon, size: 33, color: red ? _infoRed : _infoBlue),
+);
+
+class _MyInfoScreen extends StatefulWidget {
+  const _MyInfoScreen({required this.profile, required this.medications,
+    required this.health, required this.format, required this.onSave});
+  final Map<String, String> profile;
+  final Set<Reminder> medications;
+  final List<Reminder> health;
+  final String Function(TimeOfDay) format;
+  final void Function(Map<String, String>, Set<Reminder>) onSave;
+
+  @override
+  State<_MyInfoScreen> createState() => _MyInfoState();
+}
+
+class _MyInfoState extends State<_MyInfoScreen> {
+  late Map<String, String> data;
+  late Set<Reminder> selected;
+
+  @override
+  void initState() {
+    super.initState();
+    data = widget.profile;
+    selected = {...widget.medications};
+  }
+
+  String field(String key) => data[key]!.isEmpty ? '—' : data[key]!;
+
+  Future<void> _edit() async {
+    final result = await Navigator.of(context).push<_InfoDraft>(
+      MaterialPageRoute<_InfoDraft>(builder: (_) => _EditInfo(
+        values: data, selected: selected, health: widget.health, format: widget.format,
+      )),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      data = result.values;
+      selected = result.selected;
+    });
+    widget.onSave(data, selected);
+    _success(context, 'Your information was saved.');
+  }
+
+  Future<void> _copy() async {
+    var notice = 'Address copied';
+    try {
+      await Clipboard.setData(ClipboardData(text: data['Address']!));
+    } catch (_) {
+      notice = 'Could not copy address';
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notice)));
+    }
+  }
+
+  void _call(String name, String phone) {
+    showDialog<void>(context: context, builder: (dialog) => AlertDialog(
+      backgroundColor: Colors.white,
+      title: const Text('Call preview'),
+      content: Text('$name\n$phone\n\nDemo only. No call was placed.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Close'))],
+    ));
+  }
+
+  Widget _contact(int i) {
+    final name = field('Name $i');
+    final number = field('Phone $i');
+    final first = name.split(RegExp(r'\s+')).first;
+    return Padding(padding: const EdgeInsets.only(bottom: 10), child: _infoCard(
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          _infoIcon(Icons.person_rounded),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, style: _infoBold),
+            Text(field('Relationship $i'), style: _infoSmall),
+            Text(number, style: _infoSmall.copyWith(color: _infoBlue)),
+          ])),
+        ]),
+        const SizedBox(height: 7),
+        FilledButton.icon(
+          style: _buttonStyle(_infoBlue),
+          onPressed: () => _call(name, number),
+          icon: const Icon(Icons.phone_rounded),
+          label: Text('Call $first'),
+        ),
+      ]),
+    ));
+  }
+
+  ButtonStyle _buttonStyle(Color color) => FilledButton.styleFrom(
+    minimumSize: const Size(0, 46), backgroundColor: color, foregroundColor: Colors.white,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+  );
+
+  Widget _medicalHistory() => _infoCard(Column(children: [
+    Row(children: [
+      _infoIcon(Icons.medical_services_rounded),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Conditions', style: _infoSmall),
+        Text(field('Conditions')),
+      ])),
+    ]),
+    for (final key in ['Drug allergy', 'Food allergy', 'Hearing loss', 'Eyesight', 'Right eye', 'Left eye']) ...[
+      const Divider(height: 28, color: _infoLine),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(flex: 3, child: Text(key, style: _infoSmall)),
+        const SizedBox(width: 9),
+        Expanded(flex: 7, child: Text(
+          (key == 'Right eye' || key == 'Left eye') && data[key]!.isNotEmpty
+              ? '${field(key)} D' : field(key),
+          style: const TextStyle(fontSize: 16, color: _ink),
+        )),
+      ]),
+    ],
+    const SizedBox(height: 9),
+  ]));
+
+  Widget _medicine(Reminder item) {
+    final name = item.name.replaceFirst(RegExp(r'^Take\s+', caseSensitive: false), '');
+    final schedule = item.days.length == 7 ? 'Every day' : _weekdays.where(item.days.contains).join(', ');
+    final detail = [if (item.description.isNotEmpty) item.description, schedule].join(' · ');
+    return Padding(padding: const EdgeInsets.only(bottom: 9), child: _infoCard(Row(children: [
+      Container(
+        width: 52, height: 52, alignment: Alignment.center,
+        decoration: BoxDecoration(color: _infoTint, borderRadius: BorderRadius.circular(10)),
+        child: Transform.rotate(angle: -.785398, child: Container(
+          width: 36, height: 17,
+          decoration: BoxDecoration(
+            border: Border.all(color: _infoBlue, width: 1.8),
+            borderRadius: BorderRadius.circular(14),
+            gradient: const LinearGradient(
+              colors: [Colors.white, Colors.white, Color(0xFF6027DE), Color(0xFF9964FA)],
+              stops: [0, .49, .5, 1],
+            ),
+          ),
+        )),
+      ),
+      const SizedBox(width: 14),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(name, style: _infoBold),
+        const SizedBox(height: 3),
+        Text('$detail, ${widget.format(item.time)}', style: _infoSmall),
+      ])),
+    ])));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFFDFCFF),
+      body: SafeArea(bottom: false, child: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(4, 7, 12, 6), child: Row(children: [
+          IconButton(tooltip: 'Back', onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 21, color: _infoBlue)),
+          IconButton.filledTonal(tooltip: 'Home', onPressed: () => Navigator.pop(context),
+            style: IconButton.styleFrom(backgroundColor: _infoTint, foregroundColor: _ink,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+            icon: const Icon(Icons.home_outlined)),
+          const SizedBox(width: 10),
+          Expanded(child: Text('My Information', style: _infoBold.copyWith(fontSize: 20))),
+          TextButton.icon(onPressed: _edit,
+            style: TextButton.styleFrom(backgroundColor: _infoTint, foregroundColor: _infoBlue,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            icon: const Icon(Icons.edit_outlined, size: 19), label: const Text('Edit')),
+        ])),
+        Expanded(child: SingleChildScrollView(child: Column(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Important details about me', style: _infoSmall),
+              const SizedBox(height: 9),
+              _infoCard(Row(children: [
+                const CircleAvatar(radius: 38, backgroundColor: Color(0xFFDCD0FA),
+                  child: Icon(Icons.person_rounded, size: 70, color: Color(0xFF8560D9))),
+                const SizedBox(width: 13),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('My name is', style: _infoSmall),
+                  Text('${field("Full name")} 💜', style: _infoBold.copyWith(fontSize: 25)),
+                  const SizedBox(height: 5),
+                  Text('Age: ${field("Age")}  ·  Gender: ${field("Gender")}',
+                    style: _infoBold.copyWith(fontSize: 14)),
+                ])),
+              ]), profile: true),
+              _infoHeading('My home address'),
+              _infoCard(Row(children: [
+                _infoIcon(Icons.location_on_rounded),
+                const SizedBox(width: 12),
+                Expanded(child: SelectableText(field('Address'), style: _infoBold.copyWith(
+                  fontSize: 16, fontWeight: FontWeight.w500))),
+                IconButton(tooltip: 'Copy address', color: _infoBlue,
+                  onPressed: data['Address']!.isEmpty ? null : _copy,
+                  icon: const Icon(Icons.copy_rounded)),
+              ])),
+              _infoHeading('People I can call'),
+              for (final i in [1, 2]) if (data['Name $i']!.isNotEmpty) _contact(i),
+              _infoCard(Row(children: [
+                _infoIcon(Icons.phone_in_talk_rounded, red: true),
+                const SizedBox(width: 10),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Emergency Services', style: _infoBold.copyWith(fontSize: 14)),
+                  Text('112', style: _infoBold.copyWith(fontSize: 23, color: _infoRed)),
+                ])),
+                FilledButton.icon(style: _buttonStyle(_infoRed),
+                  onPressed: () => _call('Emergency Services', '112'),
+                  icon: const Icon(Icons.phone_rounded, size: 19), label: const Text('Call 112')),
+              ]), emergency: true),
+              _infoHeading('Medical history'),
+              _medicalHistory(),
+              _infoHeading('Medications I take'),
+              if (selected.isEmpty) const Text('No medications selected.', style: _infoSmall),
+              for (final item in widget.health) if (selected.contains(item)) _medicine(item),
+            ]),
+          ),
+          SizedBox(height: 65 + MediaQuery.paddingOf(context).bottom,
+            width: double.infinity, child: const CustomPaint(painter: _InfoWaves())),
+        ]))),
+      ])),
+    );
+  }
+}
+
+class _InfoWaves extends CustomPainter {
+  const _InfoWaves();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final back = Path()
+      ..moveTo(0, 8)
+      ..cubicTo(w*.14, 10, w*.18, 56, w*.34, 45)
+      ..cubicTo(w*.48, 34, w*.5, 17, w*.66, 37)
+      ..cubicTo(w*.85, 61, w*.88, 24, w, 5)
+      ..lineTo(w, h)..lineTo(0, h)..close();
+    canvas.drawPath(back, Paint()..color = const Color(0xFFE9DCF8));
+    final front = Path()
+      ..moveTo(0, 25)
+      ..cubicTo(w*.12, 22, w*.2, 63, w*.35, 51)
+      ..cubicTo(w*.51, 39, w*.55, 22, w*.7, 43)
+      ..cubicTo(w*.84, 60, w*.93, 19, w, 16)
+      ..lineTo(w, h)..lineTo(0, h)..close();
+    canvas.drawPath(front, Paint()..shader = const LinearGradient(
+      begin: Alignment.topLeft, end: Alignment.bottomRight,
+      colors: [Color(0xFFE4D3F7), Color(0xFFD5BCEF)],
+    ).createShader(Offset.zero & size));
+  }
+
+  @override
+  bool shouldRepaint(_InfoWaves oldDelegate) => false;
+}
+
+class _InfoDraft {
+  const _InfoDraft(this.values, this.selected);
+  final Map<String, String> values;
+  final Set<Reminder> selected;
+}
+
+class _EditInfo extends StatefulWidget {
+  const _EditInfo({required this.values, required this.health,
+    required this.selected, required this.format});
+  final Map<String, String> values;
+  final List<Reminder> health;
+  final Set<Reminder> selected;
+  final String Function(TimeOfDay) format;
+
+  @override
+  State<_EditInfo> createState() => _EditInfoState();
+}
+
+class _EditInfoState extends State<_EditInfo> {
+  final _form = GlobalKey<FormState>();
+  late final Map<String, String> draft;
+  late final Set<Reminder> medications;
+
+  @override
+  void initState() {
+    super.initState();
+    draft = {...widget.values};
+    medications = {...widget.selected};
+  }
+
+  bool get _changed =>
+      draft.entries.any((entry) => widget.values[entry.key] != entry.value) ||
+      medications.length != widget.selected.length ||
+      !medications.containsAll(widget.selected);
+
+  Future<void> _leave() async {
+    if (_changed && !await confirmDiscardChanges(context)) return;
+    if (mounted) Navigator.pop(context);
+  }
+
+  void _save() {
+    FocusScope.of(context).unfocus();
+    if (!_form.currentState!.validate()) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Check the highlighted fields above.')));
+      return;
+    }
+    Navigator.pop(context, _InfoDraft(draft, medications));
+  }
+
+  Widget _input(String key) {
+    final eye = key == 'Right eye' || key == 'Left eye';
+    final phone = key.startsWith('Phone');
+    final multiline = key == 'Address' || key == 'Conditions';
+    return Padding(padding: const EdgeInsets.only(bottom: 14), child: TextFormField(
+      initialValue: draft[key],
+      style: const TextStyle(fontSize: 17, color: _ink),
+      onChanged: (value) => setState(() {
+        final text = value.trim();
+        draft[key] = eye ? text.replaceFirst(RegExp(r'\s*[dD]$'), '') : text;
+      }),
+      keyboardType: phone ? TextInputType.phone : key == 'Age' ? TextInputType.number
+          : multiline ? TextInputType.multiline : TextInputType.text,
+      minLines: multiline ? 2 : 1, maxLines: multiline ? 4 : 1,
+      decoration: InputDecoration(
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        labelStyle: const TextStyle(fontSize: 19, color: Color(0xFF482884)),
+        suffixText: eye ? 'D' : null,
+        labelText: key, filled: true, fillColor: const Color(0xFFF6F2FF),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(11)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11),
+          borderSide: const BorderSide(color: Color(0xFFCFC3EB))),
+      ),
+      validator: (raw) {
+        final value = raw?.trim() ?? '';
+        if (key == 'Full name' && value.isEmpty) return 'Enter your name.';
+        if (key == 'Age' && value.isNotEmpty) {
+          final age = int.tryParse(value);
+          if (age == null || age < 0 || age > 130) return 'Check your age.';
+        }
+        for (final i in [1, 2]) {
+          if (key == 'Name $i' || key == 'Phone $i') {
+            final used = ['Name $i', 'Relationship $i', 'Phone $i']
+                .any((k) => draft[k]!.isNotEmpty);
+            if (used && value.isEmpty) return 'Enter a name and phone number.';
+            if (phone && used && !RegExp(r'^\+?[0-9]{7,15}$')
+                .hasMatch(value.replaceAll(RegExp(r'[\s()-]'), ''))) {
+              return 'Check the phone number.';
+            }
+          }
+        }
+        return null;
+      },
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope<_InfoDraft>(
+      canPop: !_changed,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _leave();
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFDFCFF),
+        appBar: AppBar(leading: BackButton(onPressed: _leave), title: const Text('Edit My Information', style: _infoBold),
+          backgroundColor: const Color(0xFFFDFCFF), foregroundColor: _ink),
+        body: SafeArea(top: false, child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 26),
+          child: Form(key: _form, child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final key in draft.keys) ...[
+                if (key == 'Full name') _infoHeading('Personal details'),
+                if (key == 'Name 1') _infoHeading('Contact 1'),
+                if (key == 'Name 2') _infoHeading('Contact 2'),
+                if (key == 'Conditions') _infoHeading('Medical history'),
+                if (key == 'Eyesight') _infoHeading('Eyesight'),
+                if (key == 'Right eye') const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text('Enter each eye’s prescription separately. Include the + or − sign. Leave it blank if you’re unsure.',
+                    style: TextStyle(fontSize: 16, height: 1.4, color: _ink)),
+                ),
+                _input(key),
+              ],
+              _infoHeading('Medications I take'),
+              const Text('Choose which Medication & Health reminders to show here.',
+                style: _infoSmall),
+              for (final item in widget.health)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero, activeColor: _infoBlue,
+                  title: Text(item.name), subtitle: Text(widget.format(item.time)),
+                  value: medications.contains(item),
+                  onChanged: (value) => setState(() {
+                    if (value == true) {
+                      medications.add(item);
+                    } else {
+                      medications.remove(item);
+                    }
+                  }),
+                ),
+              const SizedBox(height: 18),
+              FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check_rounded),
+                label: const Text('Save Changes'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(54), backgroundColor: _infoBlue,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                )),
+            ],
+          )),
+        )),
+      ),
+    );
+  }
+}

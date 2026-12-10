@@ -1,6 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart' as cupertino;
 
+Future<bool> confirmDiscardChanges(BuildContext context) async {
+  FocusScope.of(context).unfocus();
+  final leave = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      backgroundColor: const Color(0xFFFBF9FF),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      scrollable: true,
+      title: const Text('Leave without saving?',
+        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF190C40))),
+      content: const Text('You will lose your changes if you leave now.',
+        style: TextStyle(fontSize: 18, height: 1.4)),
+      actions: [
+        SizedBox(width: double.infinity, child: FilledButton(
+          onPressed: () => Navigator.pop(dialog, false),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF5430CD),
+            foregroundColor: Colors.white, minimumSize: const Size(0, 52)),
+          child: const Text('Keep editing', style: TextStyle(fontSize: 17)),
+        )),
+        SizedBox(width: double.infinity, child: TextButton(
+          onPressed: () => Navigator.pop(dialog, true),
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFFAA1838),
+            minimumSize: const Size(0, 50)),
+          child: const Text('Leave without saving', style: TextStyle(fontSize: 17)),
+        )),
+      ],
+    ),
+  );
+  return leave == true;
+}
+
 class Reminder {
   const Reminder({required this.name, required this.time, required this.days,
     required this.category, required this.description});
@@ -19,7 +50,14 @@ const reminderCategories = [
 ];
 
 class AddReminderScreen extends StatefulWidget {
-  const AddReminderScreen({super.key});
+  const AddReminderScreen({super.key, this.initialCategory, this.original,
+    this.onDelete, this.onHome, this.use24Hours = false})
+    : assert((original == null) == (onDelete == null));
+
+  final String? initialCategory;
+  final Reminder? original;
+  final VoidCallback? onDelete, onHome;
+  final bool use24Hours;
 
   @override
   State<AddReminderScreen> createState() => _AddReminderScreenState();
@@ -108,6 +146,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
   final Set<String> _selectedDays = {};
   Future<void> _pickTime() async {
     final initial = _selectedTime ?? TimeOfDay.now();
+    final use24 = widget.use24Hours;
     var draft = initial;
     const purple = Color(0xFF542BC4);
     const ink = Color(0xFF29105E);
@@ -166,15 +205,16 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                           child: _TimeWheel(
                             label: 'Hour',
                             values: List.generate(
-                              12,
-                                  (i) => (i + 1).toString().padLeft(2, '0'),
+                              use24 ? 24 : 12,
+                              (i) => (use24 ? i : i + 1).toString().padLeft(2, '0'),
                             ),
-                            initialIndex: (initial.hour + 11) % 12,
+                            initialIndex: use24 ? initial.hour : (initial.hour + 11) % 12,
                             looping: true,
                             onChanged: (i) {
-                              final hour = (i + 1) % 12;
-                              final isPm = draft.hour >= 12;
-                              draft = draft.replacing(hour: hour + (isPm ? 12 : 0));
+                              final hour = use24
+                                  ? i
+                                  : (i + 1) % 12 + (draft.hour >= 12 ? 12 : 0);
+                              draft = draft.replacing(hour: hour);
                             },
                           ),
                         ),
@@ -201,19 +241,21 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                             onChanged: (i) => draft = draft.replacing(minute: i),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        const VerticalDivider(width: 1, color: Color(0xFFE7E0EF)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _TimeWheel(
-                            label: 'AM or PM',
-                            values: const ['AM', 'PM'],
-                            initialIndex: initial.hour < 12 ? 0 : 1,
-                            onChanged: (i) {
-                              draft = draft.replacing(hour: draft.hour % 12 + i * 12);
-                            },
+                        if (!use24) ...[
+                          const SizedBox(width: 8),
+                          const VerticalDivider(width: 1, color: Color(0xFFE7E0EF)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _TimeWheel(
+                              label: 'AM or PM',
+                              values: const ['AM', 'PM'],
+                              initialIndex: initial.hour < 12 ? 0 : 1,
+                              onChanged: (i) {
+                                draft = draft.replacing(hour: draft.hour % 12 + i * 12);
+                              },
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -266,6 +308,103 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
   final _name = TextEditingController();
   final _description = TextEditingController();
   String? _category;
+  bool get _editing => widget.original != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.original;
+    _category = item?.category ?? widget.initialCategory;
+    if (item != null) {
+      _name.text = item.name;
+      _description.text = item.description;
+      _selectedTime = item.time;
+      _selectedDays.addAll(item.days);
+    }
+  }
+
+  void _textChanged(String value) => setState(() {});
+
+  bool get _changed {
+    final item = widget.original;
+    final days = item?.days ?? const <String>{};
+    return _name.text.trim() != (item?.name ?? '') ||
+        _description.text.trim() != (item?.description ?? '') ||
+        _selectedTime != item?.time ||
+        _category != (item?.category ?? widget.initialCategory) ||
+        days.length != _selectedDays.length || !days.containsAll(_selectedDays);
+  }
+
+  Future<void> _leave({bool home = false}) async {
+    if (_changed && !await confirmDiscardChanges(context)) return;
+    if (!mounted) return;
+    if (home && widget.onHome != null) {
+      widget.onHome!();
+    } else {
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _confirmDelete() async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: const Color(0xFFFBF9FD),
+        title: const Text('Delete reminder?'),
+        content: SingleChildScrollView(child: Text(
+          'Delete “${widget.original!.name}” for all repeat days? This cannot be undone.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true),
+            style: FilledButton.styleFrom(backgroundColor: purple),
+            child: const Text('Yes, delete')),
+        ],
+      ),
+    );
+    if (!mounted || remove != true) return;
+    widget.onDelete!();
+    Navigator.pop(context);
+  }
+
+  Widget _actions() {
+    final save = FilledButton.icon(
+      onPressed: _save,
+      style: FilledButton.styleFrom(
+        backgroundColor: purple, foregroundColor: Colors.white,
+        minimumSize: const Size(0, 58),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: const Icon(Icons.notifications_rounded, size: 25),
+      label: Text(_editing ? 'Update Reminder' : 'Save Reminder',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontWeight: FontWeight.w700, fontSize: _editing ? 14 : 18)),
+    );
+    if (!_editing) return save;
+    final delete = OutlinedButton.icon(
+      onPressed: _confirmDelete,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: purple, side: const BorderSide(color: Color(0xFF9780C6)),
+        minimumSize: const Size(0, 58),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: const Icon(Icons.delete_outline_rounded, size: 21),
+      label: const Text('Delete', style: TextStyle(fontWeight: FontWeight.w700)),
+    );
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth < 302 || MediaQuery.textScalerOf(context).scale(14) > 16) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [save, const SizedBox(height: 8), delete]);
+      }
+      return Row(children: [
+        Expanded(flex: 39, child: delete),
+        const SizedBox(width: 7),
+        Expanded(flex: 61, child: save),
+      ]);
+    });
+  }
 
   @override
   void dispose() {
@@ -366,74 +505,80 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     final time = _selectedTime;
     final hour = time == null ? 0 : (time.hour + 11) % 12 + 1;
     final timeText = time == null ? 'Select time'
+        : widget.use24Hours ? MaterialLocalizations.of(context).formatTimeOfDay(time, alwaysUse24HourFormat: true)
         : "${hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')} ${time.hour < 12 ? 'AM' : 'PM'}";
-    return Scaffold(
-      backgroundColor: const Color(0xFFFBF9FD),
-      body: SafeArea(child: ListView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
-        children: [
-          Row(children: [
-            IconButton(tooltip: 'Back', onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: muted)),
-            Material(color: const Color(0xFFECE5F9), borderRadius: BorderRadius.circular(9),
-              child: IconButton(tooltip: 'Home', onPressed: () => Navigator.pop(context),
-                icon: Image.asset('assets/mira/reminder_home.png', width: 32, excludeFromSemantics: true))),
-            const SizedBox(width: 14),
-            const Expanded(child: Text('Create Reminder',
-              style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w700))),
-          ]),
-          const SizedBox(height: 24),
-          _label('Reminder Name'),
-          TextField(controller: _name, textCapitalization: TextCapitalization.sentences,
-            decoration: _decoration('Enter reminder name')),
-          const SizedBox(height: 24),
-          _label('Time'),
-          _selection('assets/mira/reminder_clock.png', timeText, _pickTime,
-            clock: true, selected: time != null),
-          const SizedBox(height: 22),
-          _label('Repeat'),
-          Row(children: [
-            for (final day in _weekdays) ...[
-              if (day != _weekdays.first) const SizedBox(width: 5),
-              Expanded(child: Semantics(selected: _selectedDays.contains(day),
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48), padding: EdgeInsets.zero,
-                    foregroundColor: _selectedDays.contains(day) ? Colors.white : muted,
-                    backgroundColor: _selectedDays.contains(day) ? purple : fill,
-                    side: const BorderSide(color: line),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
-                  onPressed: () => setState(() {
-                    if (!_selectedDays.remove(day)) _selectedDays.add(day);
-                  }),
-                  child: Text(day, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                ))),
-            ],
-          ]),
-          const SizedBox(height: 20),
-          _label('Reminder Category'),
-          _selection('assets/mira/reminder_tag.png', _category ?? 'Select category', _chooseCategory,
-            selected: _category != null),
-          const SizedBox(height: 22),
-          _label('Alarm Description'),
-          Stack(children: [
-            TextField(controller: _description, minLines: 3, maxLines: 5,
-              keyboardType: TextInputType.multiline,
-              decoration: _decoration('Add description (optional)')),
-            Positioned(bottom: 6, right: 8, child: IgnorePointer(
-              child: Image.asset('assets/mira/reminder_grip.png', width: 13,
-                excludeFromSemantics: true))),
-          ]),
-          const SizedBox(height: 18),
-          FilledButton.icon(onPressed: _save,
-            style: FilledButton.styleFrom(backgroundColor: purple, foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(60),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-            icon: const Icon(Icons.notifications_rounded),
-            label: const Text('Save Reminder', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18))),
-        ],
-      )),
+    return PopScope<Reminder>(
+      canPop: !_changed,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _leave();
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFBF9FD),
+        body: SafeArea(child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+          children: [
+            Row(children: [
+              IconButton(tooltip: 'Back', onPressed: () => _leave(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: muted)),
+              Material(color: const Color(0xFFECE5F9), borderRadius: BorderRadius.circular(9),
+                child: IconButton(tooltip: 'Home', onPressed: () => _leave(home: true),
+                  icon: const Icon(Icons.home_outlined, size: 26, color: Color(0xFF29105E)))),
+              const SizedBox(width: 14),
+              Expanded(child: Text(_editing ? 'Edit Reminder' : 'Create Reminder',
+                style: const TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w700))),
+            ]),
+            const SizedBox(height: 24),
+            _label('Reminder Name'),
+            TextField(controller: _name, onChanged: _textChanged, textCapitalization: TextCapitalization.sentences,
+              decoration: _decoration('Enter reminder name').copyWith(
+                suffixIcon: !_editing ? null : IconButton(
+                  tooltip: 'Clear reminder name', onPressed: () => setState(_name.clear),
+                  icon: const Icon(Icons.cancel_rounded, color: Color(0xFFC9BAE9), size: 20)),
+              )),
+            const SizedBox(height: 24),
+            _label('Time'),
+            _selection('assets/mira/reminder_clock.png', timeText, _pickTime,
+              clock: true, selected: time != null),
+            const SizedBox(height: 22),
+            _label('Repeat'),
+            Row(children: [
+              for (final day in _weekdays) ...[
+                if (day != _weekdays.first) const SizedBox(width: 5),
+                Expanded(child: Semantics(selected: _selectedDays.contains(day),
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48), padding: EdgeInsets.zero,
+                      foregroundColor: _selectedDays.contains(day) ? Colors.white : muted,
+                      backgroundColor: _selectedDays.contains(day) ? purple : fill,
+                      side: const BorderSide(color: line),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+                    onPressed: () => setState(() {
+                      if (!_selectedDays.remove(day)) _selectedDays.add(day);
+                    }),
+                    child: Text(day, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  ))),
+              ],
+            ]),
+            const SizedBox(height: 20),
+            _label('Reminder Category'),
+            _selection('assets/mira/reminder_tag.png', _category ?? 'Select category', _chooseCategory,
+              selected: _category != null),
+            const SizedBox(height: 22),
+            _label('Alarm Description'),
+            Stack(children: [
+              TextField(controller: _description, onChanged: _textChanged, minLines: 3, maxLines: 5,
+                keyboardType: TextInputType.multiline,
+                decoration: _decoration('Add description (optional)')),
+              Positioned(bottom: 6, right: 8, child: IgnorePointer(
+                child: Image.asset('assets/mira/reminder_grip.png', width: 13,
+                  excludeFromSemantics: true))),
+            ]),
+            const SizedBox(height: 18),
+            _actions(),
+          ],
+        )),
+      ),
     );
   }
 }

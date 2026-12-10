@@ -160,7 +160,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           const Text('Don’t have an account?'),
                           TextButton(
-                            onPressed: () => Navigator.of(context).pop(),
+                            onPressed: () {
+                              Navigator.of(context).pushNamed('/signup');
+                            },
                             child: const Text(
                               'Sign Up',
                               style: TextStyle(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'sign_up_screen.dart';
+import 'login_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 void main() => runApp(const MyApp());
@@ -18,7 +19,10 @@ class MyApp extends StatelessWidget {
           seedColor: const Color(0xFF67509A),
         ),
       ),
-      home: const SignUpScreen(),
+      home: const LoginScreen(),
+      routes: {
+        '/signup': (context) => const SignUpScreen(),
+      },
     );
   }
 }
