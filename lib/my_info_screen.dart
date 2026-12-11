@@ -440,6 +440,9 @@ class _EditInfoState extends State<_EditInfo> {
       validator: (raw) {
         final value = raw?.trim() ?? '';
         if (key == 'Full name' && value.isEmpty) return 'Enter your name.';
+        if (eye && !MedicalInfoService.instance.isValidEyeValue(value)) {
+          return 'Use a number like -2.00 or +1.25.';
+        }
         if (key == 'Age' && value.isNotEmpty) {
           final age = int.tryParse(value);
           if (age == null || age < 0 || age > 130) return 'Check your age.';

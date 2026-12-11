@@ -17,6 +17,7 @@ import 'services/auth_service.dart';
 import 'services/reminder_service.dart';
 import 'services/my_info_service.dart';
 import 'services/emergency_contact_service.dart';
+import 'services/medical_info_service.dart';
 
 part 'settings_screen.dart';
 part 'reminder_list_screen.dart';
@@ -604,6 +605,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   final _infoService = MyInfoService();
   final _contactService = EmergencyContactService.instance;
+  final _medicalService = MedicalInfoService.instance;
   bool _openingInfo = false;
 
   Future<void> _info() async {
@@ -613,6 +615,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       var user = await _infoService.loadPersonalInfo();
       final contacts = await _contactService.getContacts();
+      final medical = await _medicalService.getMedicalInfo();
 
       if (!mounted) return;
 
@@ -632,6 +635,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 contacts.length >= i ? contacts[i - 1].relationship : '',
             'Phone $i': contacts.length >= i ? contacts[i - 1].phoneNumber : '',
           },
+          'Conditions': medical.conditionsText,
+          'Drug allergy': medical.drugAllergyText,
+          'Food allergy': medical.foodAllergyText,
+          'Hearing loss': medical.details.hearing,
+          'Eyesight': medical.details.eyesight,
+          'Right eye': medical.details.rightEye,
+          'Left eye': medical.details.leftEye,
         };
       });
 
@@ -667,6 +677,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     'phone': data['Phone $i']!,
                   },
               ]);
+
+              final saved = await _medicalService.saveMedicalInfo(
+                conditions: data['Conditions']!,
+                drugAllergies: data['Drug allergy']!,
+                foodAllergies: data['Food allergy']!,
+                hearing: data['Hearing loss']!,
+                eyesight: data['Eyesight']!,
+                rightEye: data['Right eye']!,
+                leftEye: data['Left eye']!,
+              );
+
+              // Show the cleaned-up values (e.g. "-2" becomes "-2.00").
+              data
+                ..['Conditions'] = saved.conditionsText
+                ..['Drug allergy'] = saved.drugAllergyText
+                ..['Food allergy'] = saved.foodAllergyText
+                ..['Right eye'] = saved.details.rightEye
+                ..['Left eye'] = saved.details.leftEye;
 
               _change(() {
                 _profile = data;
