@@ -16,6 +16,7 @@ import 'mira_preferences.dart';
 import 'services/auth_service.dart';
 import 'services/reminder_service.dart';
 import 'services/my_info_service.dart';
+import 'services/emergency_contact_service.dart';
 
 part 'settings_screen.dart';
 part 'reminder_list_screen.dart';
@@ -602,6 +603,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _profile['Full name']!.trim().split(RegExp(r'\s+')).first;
 
   final _infoService = MyInfoService();
+  final _contactService = EmergencyContactService.instance;
   bool _openingInfo = false;
 
   Future<void> _info() async {
@@ -610,6 +612,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     try {
       var user = await _infoService.loadPersonalInfo();
+      final contacts = await _contactService.getContacts();
 
       if (!mounted) return;
 
@@ -623,6 +626,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           'Age': _ageAt(birth, DateTime.now()).toString(),
           'Gender': user.gender,
           'Address': user.address ?? '',
+          for (final i in [1, 2]) ...{
+            'Name $i': contacts.length >= i ? contacts[i - 1].fullName : '',
+            'Relationship $i':
+                contacts.length >= i ? contacts[i - 1].relationship : '',
+            'Phone $i': contacts.length >= i ? contacts[i - 1].phoneNumber : '',
+          },
         };
       });
 
@@ -649,6 +658,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 birthDate: DateTime.parse(data['Birth date']!),
                 address: data['Address']!,
               );
+
+              await _contactService.saveContacts([
+                for (final i in [1, 2])
+                  {
+                    'name': data['Name $i']!,
+                    'relationship': data['Relationship $i']!,
+                    'phone': data['Phone $i']!,
+                  },
+              ]);
 
               _change(() {
                 _profile = data;
