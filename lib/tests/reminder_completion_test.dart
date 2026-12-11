@@ -250,7 +250,7 @@ Future<List<String>> runCompletionTests() async {
     return results;
   } finally {
     if (temporaryId != null) {
-      await reminderService.deleteReminder(temporaryId!);
+      await reminderService.deleteReminder(temporaryId);
     }
   }
 }

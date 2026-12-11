@@ -1,5 +1,13 @@
 part of 'home_screen.dart';
 
+int _ageAt(DateTime birth, DateTime today) {
+  final beforeBirthday = today.month < birth.month ||
+      (today.month == birth.month && today.day < birth.day);
+  return today.year - birth.year - (beforeBirthday ? 1 : 0);
+}
+
+typedef _SaveInfo = Future<void> Function(Map<String, String>, Set<Reminder>);
+
 Map<String, String> _emptyInfo(String name) => {
   'Full name': name.trim(), 'Age': '', 'Gender': '', 'Address': '',
   'Name 1': '', 'Relationship 1': '', 'Phone 1': '',
@@ -52,7 +60,7 @@ class _MyInfoScreen extends StatefulWidget {
   final Set<Reminder> medications;
   final List<Reminder> health;
   final String Function(TimeOfDay) format;
-  final void Function(Map<String, String>, Set<Reminder>) onSave;
+  final _SaveInfo onSave;
 
   @override
   State<_MyInfoScreen> createState() => _MyInfoState();
@@ -74,7 +82,7 @@ class _MyInfoState extends State<_MyInfoScreen> {
   Future<void> _edit() async {
     final result = await Navigator.of(context).push<_InfoDraft>(
       MaterialPageRoute<_InfoDraft>(builder: (_) => _EditInfo(
-        values: data, selected: selected, health: widget.health, format: widget.format,
+        onSave: widget.onSave, values: data, selected: selected, health: widget.health, format: widget.format,
       )),
     );
     if (!mounted || result == null) return;
@@ -82,8 +90,7 @@ class _MyInfoState extends State<_MyInfoScreen> {
       data = result.values;
       selected = result.selected;
     });
-    widget.onSave(data, selected);
-    _success(context, 'Your information was saved.');
+    _success(context, 'Personal information saved.');
   }
 
   Future<void> _copy() async {
@@ -311,7 +318,8 @@ class _InfoDraft {
 }
 
 class _EditInfo extends StatefulWidget {
-  const _EditInfo({required this.values, required this.health,
+  final _SaveInfo onSave;
+  const _EditInfo({required this.onSave, required this.values, required this.health,
     required this.selected, required this.format});
   final Map<String, String> values;
   final List<Reminder> health;
@@ -340,11 +348,15 @@ class _EditInfoState extends State<_EditInfo> {
       !medications.containsAll(widget.selected);
 
   Future<void> _leave() async {
+    if (_saving) return;
     if (_changed && !await confirmDiscardChanges(context)) return;
     if (mounted) Navigator.pop(context);
   }
 
-  void _save() {
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving) return;
     FocusScope.of(context).unfocus();
     if (!_form.currentState!.validate()) {
       ScaffoldMessenger.of(context)
@@ -352,10 +364,57 @@ class _EditInfoState extends State<_EditInfo> {
         ..showSnackBar(const SnackBar(content: Text('Check the highlighted fields above.')));
       return;
     }
-    Navigator.pop(context, _InfoDraft(draft, medications));
+    setState(() => _saving = true);
+    try {
+      await widget.onSave(draft, medications);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to save. Please try again.')),
+      );
+      return;
+    }
+    if (mounted) Navigator.pop(context, _InfoDraft(draft, medications));
   }
 
   Widget _input(String key) {
+    if (key == 'Age') {
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text('Birth date: ${draft['Birth date']}'),
+        subtitle: Text('Age: ${draft['Age']}'),
+        trailing: const Icon(Icons.calendar_month),
+        onTap: () async {
+          final current = DateTime.parse(draft['Birth date']!);
+          final now = DateTime.now();
+          final date = await showDatePicker(
+            context: context,
+            initialDate: current,
+            firstDate: DateTime(current.year < 1800 ? current.year : 1800),
+            lastDate: now,
+          );
+          if (!mounted || date == null) return;
+          setState(() {
+            draft['Birth date'] = date.toIso8601String().split('T').first;
+            draft['Age'] = _ageAt(date, now).toString();
+          });
+        },
+      );
+    }
+    if (key == 'Gender') {
+      return DropdownButtonFormField<String>(
+        initialValue: draft[key],
+        decoration: const InputDecoration(labelText: 'Gender'),
+        items: [
+          for (final value in ['Female', 'Male', 'Other'])
+            DropdownMenuItem(value: value, child: Text(value)),
+        ],
+        onChanged: (value) {
+          if (value != null) setState(() => draft[key] = value);
+        },
+      );
+    }
     final eye = key == 'Right eye' || key == 'Left eye';
     final phone = key.startsWith('Phone');
     final multiline = key == 'Address' || key == 'Conditions';
@@ -406,7 +465,7 @@ class _EditInfoState extends State<_EditInfo> {
 
   Widget _content(BuildContext context) {
     return PopScope<_InfoDraft>(
-      canPop: !_changed,
+      canPop: !_changed && !_saving,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _leave();
       },
@@ -414,13 +473,13 @@ class _EditInfoState extends State<_EditInfo> {
         backgroundColor: miraPrefs.page,
         appBar: AppBar(leading: BackButton(onPressed: _leave), title: Text('Edit My Information', style: _infoBold),
           backgroundColor: miraPrefs.page, foregroundColor: _ink),
-        body: SafeArea(top: false, child: SingleChildScrollView(
+        body: AbsorbPointer(absorbing: _saving, child: SafeArea(top: false, child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 26),
           child: Form(key: _form, child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final key in draft.keys) ...[
+              for (final key in draft.keys.where((key) => key != 'Birth date')) ...[
                 if (key == 'Full name') _infoHeading('Personal details'),
                 if (key == 'Name 1') _infoHeading('Contact 1'),
                 if (key == 'Name 2') _infoHeading('Contact 2'),
@@ -451,7 +510,7 @@ class _EditInfoState extends State<_EditInfo> {
                 ),
               const SizedBox(height: 18),
               FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check_rounded),
-                label: const Text('Save Changes'),
+                label: Text(_saving ? 'Saving…' : 'Save Changes'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(54), backgroundColor: miraPrefs.button,
                   foregroundColor: Colors.white,
@@ -459,7 +518,7 @@ class _EditInfoState extends State<_EditInfo> {
                 )),
             ],
           )),
-        )),
+        ))),
       ),
     );
   }

@@ -10,6 +10,7 @@ import 'login_screen.dart' show LoginScreen;
 import 'mira_preferences.dart';
 import 'services/auth_service.dart';
 import 'services/reminder_service.dart';
+import 'services/my_info_service.dart';
 
 part 'settings_screen.dart';
 part 'reminder_list_screen.dart';
@@ -146,22 +147,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _now = DateTime.now();
     _profile = _emptyInfo(widget.displayName);
 
+    _profile['Gender'] = widget.gender ?? '';
     final birth = widget.birthDate;
-
-    if (birth != null) {
-      final beforeBirthday =
-          _now.month < birth.month ||
-          (_now.month == birth.month && _now.day < birth.day);
-
-      _profile.updateAll((key, value) => '');
-
-      _profile['Full name'] = widget.displayName;
-
-      _profile['Age'] = (_now.year - birth.year - (beforeBirthday ? 1 : 0))
-          .toString();
-
-      _profile['Gender'] = widget.gender ?? '';
-    }
+    if (birth != null) _profile['Age'] = _ageAt(birth, _now).toString();
 
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       final next = DateTime.now();
@@ -453,32 +441,69 @@ class _HomeScreenState extends State<HomeScreen> {
   String get firstName =>
       _profile['Full name']!.trim().split(RegExp(r'\s+')).first;
 
-  void _info() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => _MyInfoScreen(
-          profile: _profile,
-          medications: _medications,
-          health:
-              _reminders
-                  .where((r) => r.category == reminderCategories.first)
-                  .toList()
-                ..sort(
-                  (a, b) => (60 * a.time.hour + a.time.minute).compareTo(
-                    60 * b.time.hour + b.time.minute,
-                  ),
-                ),
-          format: _format,
-          onSave: (data, selected) => _change(() {
-            _profile = data;
+  final _infoService = MyInfoService();
+  bool _openingInfo = false;
 
-            _medications
-              ..clear()
-              ..addAll(selected);
-          }),
+  Future<void> _info() async {
+    if (_openingInfo) return;
+    setState(() => _openingInfo = true);
+    try {
+      var user = await _infoService.loadPersonalInfo();
+      if (!mounted) return;
+      final birth = DateTime.parse(user.birthDate);
+      _change(() {
+        _profile = {
+          ..._profile,
+          'Full name': user.fullName,
+          'Birth date': user.birthDate,
+          'Age': _ageAt(birth, DateTime.now()).toString(),
+          'Gender': user.gender,
+          'Address': user.address ?? '',
+        };
+      });
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _MyInfoScreen(
+            profile: _profile,
+            medications: _medications,
+            health:
+                _reminders
+                    .where((r) => r.category == reminderCategories.first)
+                    .toList()
+                  ..sort(
+                    (a, b) => (60 * a.time.hour + a.time.minute).compareTo(
+                      60 * b.time.hour + b.time.minute,
+                    ),
+                  ),
+            format: _format,
+            onSave: (data, selected) async {
+              user = await _infoService.savePersonalInfo(
+                currentUser: user,
+                fullName: data['Full name']!,
+                gender: data['Gender']!,
+                birthDate: DateTime.parse(data['Birth date']!),
+                address: data['Address']!,
+              );
+              _change(() {
+                _profile = data;
+
+                _medications
+                  ..clear()
+                  ..addAll(selected);
+              });
+            },
+          ),
         ),
-      ),
-    );
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to open your profile. Please try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingInfo = false);
+    }
   }
 
   void _settings() {
@@ -581,7 +606,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 OutlinedButton.icon(
-                  onPressed: _info,
+                  onPressed: _openingInfo ? null : _info,
                   icon: Icon(Icons.badge_outlined, size: 32 * u),
                   label: const Text('My Info'),
                   style: OutlinedButton.styleFrom(
