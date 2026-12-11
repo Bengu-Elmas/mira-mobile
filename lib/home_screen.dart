@@ -18,6 +18,7 @@ import 'services/reminder_service.dart';
 import 'services/my_info_service.dart';
 import 'services/emergency_contact_service.dart';
 import 'services/medical_info_service.dart';
+import 'services/medication_service.dart';
 
 part 'settings_screen.dart';
 part 'reminder_list_screen.dart';
@@ -606,6 +607,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _infoService = MyInfoService();
   final _contactService = EmergencyContactService.instance;
   final _medicalService = MedicalInfoService.instance;
+  final _medicationService = MedicationService.instance;
   bool _openingInfo = false;
 
   Future<void> _info() async {
@@ -616,6 +618,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       var user = await _infoService.loadPersonalInfo();
       final contacts = await _contactService.getContacts();
       final medical = await _medicalService.getMedicalInfo();
+      final medicationIds = await _medicationService.getSelectedReminderIds();
 
       if (!mounted) return;
 
@@ -643,6 +646,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           'Right eye': medical.details.rightEye,
           'Left eye': medical.details.leftEye,
         };
+
+        // "Medications I take" is saved in the database, so rebuild it
+        // from the stored reminder ids.
+        _medications
+          ..clear()
+          ..addAll(_reminders.where((r) => medicationIds.contains(r.id)));
       });
 
       await Navigator.of(context).push(
@@ -695,6 +704,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ..['Food allergy'] = saved.foodAllergyText
                 ..['Right eye'] = saved.details.rightEye
                 ..['Left eye'] = saved.details.leftEye;
+
+              await _medicationService.saveMedications([
+                for (final item in selected)
+                  if (item.id != null) item.id!,
+              ]);
 
               _change(() {
                 _profile = data;
