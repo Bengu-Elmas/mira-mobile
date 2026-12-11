@@ -5,6 +5,51 @@ class _SettingsScreen extends StatelessWidget {
   final VoidCallback home, add;
   MiraPreferences get p => miraPrefs;
 
+  // SAVE A SETTING: shows on screen at once, then saved to UserSettings.
+  Future<void> _set(
+    BuildContext context,
+    void Function(MiraPreferences) change,
+  ) async {
+    try {
+      await SettingsService.instance.updateSettings(change);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to save this setting. Please try again.'),
+        ),
+      );
+    }
+  }
+
+  // PLAY THE CHOSEN ALARM SOUND FOR A FEW SECONDS
+  Future<void> _testSound(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (p.sound == 2) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Silent: alarms will not make a sound.')),
+      );
+      return;
+    }
+
+    try {
+      await AlarmService.instance.playAlarm(
+        soundIndex: p.sound,
+        durationSeconds: 15,
+      );
+      messenger.showSnackBar(
+        SnackBar(content: Text('Playing ${MiraPreferences.sounds[p.sound]}...')),
+      );
+      await Future<void>.delayed(const Duration(seconds: 4));
+      await AlarmService.instance.stopAlarm();
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Unable to play the alarm sound.')),
+      );
+    }
+  }
+
   Widget _text(
     String label, {
     double size = 16,
@@ -259,7 +304,7 @@ class _SettingsScreen extends StatelessWidget {
     },
   );
 
-  Widget _clock(bool use24) {
+  Widget _clock(BuildContext context, bool use24) {
     final on = p.clock24 == use24;
     return Semantics(
       checked: on,
@@ -268,7 +313,7 @@ class _SettingsScreen extends StatelessWidget {
         color: on ? p.tint : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
-          onTap: () => p.change(() => p.clock24 = use24),
+          onTap: () => _set(context, (p) => p.clock24 = use24),
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -334,15 +379,7 @@ class _SettingsScreen extends StatelessWidget {
       if (delete) {
         await AuthService.instance.deleteAccount();
 
-        await p.change(() {
-          p.dark = false;
-          p.contrast = false;
-          p.clock24 = false;
-          p.font = 1;
-          p.sound = 0;
-          p.duration = 1;
-          p.keep = true;
-        });
+        await SettingsService.instance.resetAfterAccountDeleted();
       } else {
         await AuthService.instance.logout();
       }
@@ -424,7 +461,7 @@ class _SettingsScreen extends StatelessWidget {
                   child: _segments(
                     ['Small', 'Medium', 'Large'],
                     p.font,
-                    (i) => p.change(() => p.font = i),
+                    (i) => _set(context, (p) => p.font = i),
                     font: true,
                   ),
                 ),
@@ -435,7 +472,7 @@ class _SettingsScreen extends StatelessWidget {
                 'High contrast mode',
                 'Make text and buttons easier to see',
                 p.contrast,
-                (v) => p.change(() => p.contrast = v),
+                (v) => _set(context, (p) => p.contrast = v),
               ),
               _tile(
                 Icons.palette_rounded,
@@ -445,7 +482,7 @@ class _SettingsScreen extends StatelessWidget {
                   child: _segments(
                     ['Light', 'Dark'],
                     p.dark ? 1 : 0,
-                    (i) => p.change(() => p.dark = i == 1),
+                    (i) => _set(context, (p) => p.dark = i == 1),
                   ),
                 ),
                 needed: 334,
@@ -458,7 +495,7 @@ class _SettingsScreen extends StatelessWidget {
                 'Alarm sound',
                 MiraPreferences.sounds,
                 p.sound,
-                (i) => p.change(() => p.sound = i),
+                (i) => _set(context, (p) => p.sound = i),
               ),
               _pick(
                 context,
@@ -466,21 +503,32 @@ class _SettingsScreen extends StatelessWidget {
                 'Alarm duration',
                 MiraPreferences.lengths,
                 p.duration,
-                (i) => p.change(() => p.duration = i),
+                (i) => _set(context, (p) => p.duration = i),
               ),
               _switch(
                 Icons.alarm_rounded,
                 'Keep reminder visible',
                 'Show until marked completed',
                 p.keep,
-                (v) => p.change(() => p.keep = v),
+                (v) => _set(context, (p) => p.keep = v),
+              ),
+              _tile(
+                Icons.volume_up_rounded,
+                'Test alarm sound',
+                Icon(Icons.play_arrow_rounded, color: p.accent),
+                note: 'Plays the chosen sound for a few seconds',
+                tap: () => _testSound(context),
               ),
             ]),
             const SizedBox(height: 6),
-            _text('Demo only. Alarms will not ring.', size: 13, muted: true),
+            _text(
+              'Changes apply to the next reminder alarm.',
+              size: 13,
+              muted: true,
+            ),
             _group('Time format', [
-              _clock(false),
-              _clock(true),
+              _clock(context, false),
+              _clock(context, true),
             ], 'Select your preferred time format'),
             _group('Account', [
               _tile(
