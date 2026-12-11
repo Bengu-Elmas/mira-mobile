@@ -463,6 +463,37 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     }
   }
 
+  // SHOW NOTIFICATION WARNING
+  Future<void> _showNotificationWarning({
+    required String title,
+    required String message,
+  }) async {
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: miraPrefs.page,
+        title: Text(title, style: TextStyle(color: miraPrefs.ink)),
+        content: Text(
+          message,
+          style: TextStyle(color: miraPrefs.ink, fontSize: 17, height: 1.4),
+        ),
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: miraPrefs.button,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   // DELETE REMINDER
   Future<void> _confirmDelete() async {
     if (_saving) return;
@@ -505,7 +536,21 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
         throw StateError('Reminder ID is missing.');
       }
 
-      await ReminderService.instance.deleteReminder(id);
+      final service = ReminderService.instance;
+
+      await service.deleteReminder(id);
+
+      if (!mounted) return;
+
+      if (service.getNotificationError(id) != null) {
+        await _showNotificationWarning(
+          title: 'Reminder deleted',
+          message:
+              'Your reminder has been deleted, but its scheduled '
+              'notifications could not be cancelled. '
+              'Please restart MIRA to retry the operation.',
+        );
+      }
 
       if (!mounted) return;
 
@@ -692,6 +737,18 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
           reminderTime: reminderTime,
           days: repeatDays,
           description: description,
+        );
+      }
+
+      if (!mounted) return;
+
+      if (service.getNotificationError(id) != null) {
+        await _showNotificationWarning(
+          title: 'Reminder saved',
+          message:
+              'Your reminder has been saved, but its notifications '
+              'could not be scheduled. Please check your notification '
+              'and alarm permissions in device settings.',
         );
       }
 

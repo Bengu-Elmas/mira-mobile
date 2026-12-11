@@ -1,7 +1,11 @@
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, defaultTargetPlatform, TargetPlatform;
+
 import '../repositories/reminder_completion_repository.dart';
 
 import 'auth_service.dart';
 import 'reminder_service.dart';
+import 'notification_service.dart';
 
 class ReminderCompletionService {
   ReminderCompletionService._();
@@ -11,6 +15,8 @@ class ReminderCompletionService {
 
   final ReminderCompletionRepository _repository =
       ReminderCompletionRepository();
+
+  final NotificationService _notificationService = NotificationService.instance;
 
   // CHECK CURRENT USER
   Future<int> _requireUserId() async {
@@ -28,7 +34,9 @@ class ReminderCompletionService {
     final localDate = date.toLocal();
 
     final year = localDate.year.toString().padLeft(4, '0');
+
     final month = localDate.month.toString().padLeft(2, '0');
+
     final day = localDate.day.toString().padLeft(2, '0');
 
     return '$year-$month-$day';
@@ -53,6 +61,7 @@ class ReminderCompletionService {
     required bool completed,
   }) async {
     final userId = await _requireUserId();
+
     final localDate = date.toLocal();
 
     final reminder = await ReminderService.instance.getReminderById(reminderId);
@@ -69,12 +78,43 @@ class ReminderCompletionService {
       }
     }
 
+    // Save completion status to the database.
     await _repository.setCompleted(
       userId: userId,
       reminderId: reminderId,
       completionDate: _formatDate(localDate),
       completed: completed,
     );
+
+    // Dismiss the notification when marked completed.
+    if (completed) {
+      await _dismissCompletedNotification(
+        reminderId: reminderId,
+        date: localDate,
+      );
+    }
+  }
+
+  // DISMISS COMPLETED REMINDER NOTIFICATION
+  Future<void> _dismissCompletedNotification({
+    required int reminderId,
+    required DateTime date,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+
+    try {
+      await _notificationService.dismissReminderOccurrence(
+        reminderId: reminderId,
+        date: date,
+      );
+    } catch (error) {
+      debugPrint(
+        'Unable to dismiss completed reminder '
+        '$reminderId: $error',
+      );
+    }
   }
 
   // CHECK COMPLETION STATUS

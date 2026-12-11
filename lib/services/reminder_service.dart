@@ -1,8 +1,12 @@
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, defaultTargetPlatform, TargetPlatform;
+
 import '../models/category.dart';
 import '../models/reminder.dart';
 import '../repositories/category_repository.dart';
 import '../repositories/reminder_repository.dart';
 import 'auth_service.dart';
+import 'notification_service.dart';
 
 class ReminderService {
   ReminderService._();
@@ -14,6 +18,10 @@ class ReminderService {
   final CategoryRepository _categoryRepository = CategoryRepository();
 
   final AuthService _authService = AuthService.instance;
+
+  final NotificationService _notificationService = NotificationService.instance;
+
+  final Map<int, String> _notificationErrors = {};
 
   // GET CURRENT USER ID
   Future<int> _requireUserId() async {
@@ -58,7 +66,18 @@ class ReminderService {
       description: _normalizeDescription(description),
     );
 
-    return _reminderRepository.createReminder(reminder, days);
+    final reminderId = await _reminderRepository.createReminder(reminder, days);
+
+    await _runNotificationOperation(
+      reminderId,
+      () => _replaceReminderNotifications(
+        reminderId: reminderId,
+        reminder: reminder,
+        days: days,
+      ),
+    );
+
+    return reminderId;
   }
 
   // GET ALL REMINDERS
@@ -129,6 +148,15 @@ class ReminderService {
     if (updatedRows == 0) {
       throw StateError('Reminder not found.');
     }
+
+    await _runNotificationOperation(
+      reminderId,
+      () => _replaceReminderNotifications(
+        reminderId: reminderId,
+        reminder: reminder,
+        days: days,
+      ),
+    );
   }
 
   // DELETE REMINDER
@@ -143,6 +171,72 @@ class ReminderService {
     if (deletedRows == 0) {
       throw StateError('Reminder not found.');
     }
+
+    await _runNotificationOperation(
+      reminderId,
+      () => _notificationService.cancelReminderNotifications(reminderId),
+    );
+  }
+
+  // REPLACE REMINDER NOTIFICATIONS
+  Future<void> _replaceReminderNotifications({
+    required int reminderId,
+    required Reminder reminder,
+    required List<int> days,
+  }) async {
+    await _notificationService.cancelReminderNotifications(reminderId);
+
+    try {
+      await _notificationService.scheduleWeeklyReminder(
+        reminderId: reminderId,
+        name: reminder.name,
+        reminderTime: reminder.reminderTime,
+        days: days,
+        description: reminder.description,
+      );
+    } catch (_) {
+      // Remove partially scheduled notifications.
+      try {
+        await _notificationService.cancelReminderNotifications(reminderId);
+      } catch (cleanupError) {
+        debugPrint('Notification cleanup failed: $cleanupError');
+      }
+
+      rethrow;
+    }
+  }
+
+  // HANDLE NOTIFICATION OPERATIONS
+  Future<void> _runNotificationOperation(
+    int reminderId,
+    Future<void> Function() operation,
+  ) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+
+    try {
+      await operation();
+
+      _notificationErrors.remove(reminderId);
+    } catch (error) {
+      _notificationErrors[reminderId] = error.toString();
+
+      debugPrint(
+        'Notification error for reminder '
+        '$reminderId: $error',
+      );
+    }
+  }
+
+  // GET NOTIFICATION ERROR FOR A REMINDER
+  String? getNotificationError(int reminderId) {
+    return _notificationErrors[reminderId];
+  }
+
+  // GET ALL NOTIFICATION ERRORS
+  Map<int, String> getNotificationErrors() {
+    return Map<int, String>.unmodifiable(_notificationErrors);
   }
 
   // VALIDATION
@@ -186,5 +280,69 @@ class ReminderService {
     }
 
     return value;
+  }
+
+  // SYNCHRONIZE EXISTING REMINDER NOTIFICATIONS
+  Future<bool> synchronizeNotifications() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return true;
+    }
+
+    final userId = await _requireUserId();
+
+    final reminders = await _reminderRepository.getReminders(userId);
+
+    final reminderIds = reminders.map((reminder) => reminder.id!).toSet();
+
+    final pendingIds = await _notificationService.getPendingNotificationIds();
+
+    bool success = true;
+
+    // Find notifications belonging to deleted reminders.
+    final orphanReminderIds = pendingIds
+        .where((id) => id >= 9 && id % 8 != 0)
+        .map((id) => id ~/ 8)
+        .where((id) => !reminderIds.contains(id))
+        .toSet();
+
+    // Cancel orphan notifications and schedules.
+    for (final reminderId in orphanReminderIds) {
+      await _runNotificationOperation(
+        reminderId,
+        () => _notificationService.cancelReminderNotifications(reminderId),
+      );
+
+      if (getNotificationError(reminderId) != null) {
+        success = false;
+      }
+    }
+
+    // Repair valid schedules without dismissing
+    // displayed notifications or stopping active alarms.
+    for (final reminder in reminders) {
+      final reminderId = reminder.id!;
+
+      final days = await _reminderRepository.getReminderDays(
+        reminderId,
+        userId,
+      );
+
+      await _runNotificationOperation(
+        reminderId,
+        () => _notificationService.synchronizeWeeklyReminder(
+          reminderId: reminderId,
+          name: reminder.name,
+          reminderTime: reminder.reminderTime,
+          days: days,
+          description: reminder.description,
+        ),
+      );
+
+      if (getNotificationError(reminderId) != null) {
+        success = false;
+      }
+    }
+
+    return success;
   }
 }

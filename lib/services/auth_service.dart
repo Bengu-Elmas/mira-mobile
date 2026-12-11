@@ -1,9 +1,12 @@
 
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/user.dart';
 import '../repositories/user_repository.dart';
-
+import 'notification_service.dart';
 class AuthService {
   static final AuthService instance = AuthService._();
 
@@ -200,6 +203,7 @@ class AuthService {
   }
 
   
+    // DELETE ACCOUNT AND CANCEL NOTIFICATIONS
   Future<void> deleteAccount() async {
     final user = await getCurrentUser();
 
@@ -207,7 +211,18 @@ class AuthService {
       throw StateError('No active user session.');
     }
 
-    await _userRepository.deleteUser(user.id!);
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      await NotificationService.instance
+          .cancelAllNotifications();
+    }
+
+    final deletedRows =
+        await _userRepository.deleteUser(user.id!);
+
+    if (deletedRows != 1) {
+      throw StateError('Account could not be deleted.');
+    }
 
     await logout();
   }

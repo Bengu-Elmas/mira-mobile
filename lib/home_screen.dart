@@ -1,6 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/services.dart';
+
+import 'services/notification_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -105,7 +110,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _revision = ValueNotifier<int>(0);
 
   void _change(VoidCallback change) {
@@ -130,6 +135,14 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<DateTime> _completionLoads = {};
   final Set<int> _completionPending = {};
 
+  static const EventChannel _completionChannel = EventChannel(
+    'mira/completion_events',
+  );
+
+  StreamSubscription<dynamic>? _completionSubscription;
+
+  final Set<DateTime> _completionReloads = {};
+
   DateTime get _day => DateTime(_now.year, _now.month, _now.day);
 
   Set<Reminder> get _done {
@@ -148,36 +161,163 @@ class _HomeScreenState extends State<HomeScreen> {
     _profile = _emptyInfo(widget.displayName);
 
     _profile['Gender'] = widget.gender ?? '';
+
     final birth = widget.birthDate;
-    if (birth != null) _profile['Age'] = _ageAt(birth, _now).toString();
+
+    if (birth != null) {
+      _profile['Age'] = _ageAt(birth, _now).toString();
+    }
+
+    WidgetsBinding.instance.addObserver(this);
+
+    _listenForCompletionChanges();
 
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       final next = DateTime.now();
 
       if (_now.millisecondsSinceEpoch ~/ 60000 !=
-          next.millisecondsSinceEpoch ~/ 60000) {
+              next.millisecondsSinceEpoch ~/ 60000 ||
+          _now.timeZoneOffset != next.timeZoneOffset) {
         final previousDay = _day;
 
         _change(() => _now = next);
 
         if (_day != previousDay && !_loadingReminders && !_reminderLoadFailed) {
-          unawaited(_loadCompletions(_day));
+          unawaited(_loadCompletions(_day, force: true));
         }
       }
     });
 
-    unawaited(_loadReminders());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_initializeHome());
+      }
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+
+    final subscription = _completionSubscription;
+
+    if (subscription != null) {
+      unawaited(subscription.cancel());
+    }
+
     _clock.cancel();
     _revision.dispose();
 
     super.dispose();
   }
 
-  // LOAD REMINDERS AND COMPLETION STATUS
+  void _listenForCompletionChanges() {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+
+    _completionSubscription = _completionChannel
+        .receiveBroadcastStream()
+        .listen(
+          (event) {
+            if (!mounted || event is! Map) return;
+
+            final occurrenceDate = event['occurrenceDate'];
+
+            if (occurrenceDate is! String) return;
+
+            final parsedDate = DateTime.tryParse(occurrenceDate);
+
+            if (parsedDate == null) return;
+
+            final date = DateTime(
+              parsedDate.year,
+              parsedDate.month,
+              parsedDate.day,
+            );
+
+            unawaited(_loadCompletions(date, force: true));
+          },
+          onError: (Object error) {
+            debugPrint('Completion event error: $error');
+          },
+        );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _change(() {
+        _now = DateTime.now();
+      });
+
+      if (!_loadingReminders && !_reminderLoadFailed) {
+        unawaited(_loadCompletions(_day, force: true));
+      }
+    }
+  }
+
+  Future<void> _initializeHome() async {
+    String? warning;
+
+    try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        final notifications = NotificationService.instance;
+
+        await notifications.initialize();
+
+        if (!mounted) return;
+
+        final notificationGranted = await notifications
+            .requestNotificationPermission();
+
+        if (!mounted) return;
+
+        if (!notificationGranted) {
+          warning =
+              'Notifications are disabled. '
+              'Enable them in device settings.';
+        } else {
+          final exactGranted = await notifications
+              .requestExactAlarmPermission();
+
+          if (!mounted) return;
+
+          if (!exactGranted) {
+            warning =
+                'Alarm permission is required '
+                'for scheduled reminders.';
+          } else {
+            final synchronized = await ReminderService.instance
+                .synchronizeNotifications();
+
+            if (!synchronized) {
+              warning =
+                  'Some reminder notifications '
+                  'could not be scheduled.';
+            }
+          }
+        }
+      }
+    } catch (error) {
+      debugPrint('Notification initialization error: $error');
+
+      warning = 'Unable to prepare reminder notifications.';
+    }
+
+    if (!mounted) return;
+
+    await _loadReminders();
+
+    if (!mounted) return;
+
+    if (warning != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(warning), duration: const Duration(seconds: 6)),
+      );
+    }
+  }
+
   Future<void> _loadReminders() async {
     _change(() {
       _loadingReminders = true;
@@ -214,8 +354,10 @@ class _HomeScreenState extends State<HomeScreen> {
         _loadingReminders = false;
       });
 
+      unawaited(_loadCompletions(date, force: true));
+
       if (_day != date) {
-        unawaited(_loadCompletions(_day));
+        unawaited(_loadCompletions(_day, force: true));
       }
     } catch (error) {
       debugPrint('Load reminders error: $error');
@@ -229,9 +371,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // LOAD COMPLETIONS FOR A SPECIFIC DATE
-  Future<void> _loadCompletions(DateTime date) async {
-    if (_completed.containsKey(date) || !_completionLoads.add(date)) {
+  Future<void> _loadCompletions(DateTime date, {bool force = false}) async {
+    if (!mounted) return;
+
+    if (!force && _completed.containsKey(date)) {
+      return;
+    }
+
+    if (!_completionLoads.add(date)) {
+      if (force) {
+        _completionReloads.add(date);
+      }
+
       return;
     }
 
@@ -254,10 +405,15 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     } finally {
       _completionLoads.remove(date);
+
+      final reload = _completionReloads.remove(date);
+
+      if (reload && mounted) {
+        unawaited(_loadCompletions(date, force: true));
+      }
     }
   }
 
-  // MARK OR UNMARK REMINDER AS COMPLETED
   Future<void> _toggleCompletion(Reminder reminder) async {
     final id = reminder.id;
     final date = _day;
@@ -292,10 +448,12 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       _change(() {
+        final currentIds = _completed.putIfAbsent(date, () => <int>{});
+
         if (completed) {
-          completedIds.add(id);
+          currentIds.add(id);
         } else {
-          completedIds.remove(id);
+          currentIds.remove(id);
         }
       });
     } catch (error) {
@@ -310,6 +468,10 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     } finally {
       _completionPending.remove(id);
+
+      if (mounted) {
+        unawaited(_loadCompletions(date, force: true));
+      }
     }
   }
 
@@ -334,7 +496,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // CREATE / EDIT / DELETE REMINDER
   Future<void> _form({String? category, Reminder? original}) async {
     var deleted = false;
 
@@ -399,7 +560,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // OPEN CATEGORY
   void _openCategory(String category) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -447,10 +607,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _info() async {
     if (_openingInfo) return;
     setState(() => _openingInfo = true);
+
     try {
       var user = await _infoService.loadPersonalInfo();
+
       if (!mounted) return;
+
       final birth = DateTime.parse(user.birthDate);
+
       _change(() {
         _profile = {
           ..._profile,
@@ -461,6 +625,7 @@ class _HomeScreenState extends State<HomeScreen> {
           'Address': user.address ?? '',
         };
       });
+
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => _MyInfoScreen(
@@ -484,6 +649,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 birthDate: DateTime.parse(data['Birth date']!),
                 address: data['Address']!,
               );
+
               _change(() {
                 _profile = data;
 
@@ -498,11 +664,15 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open your profile. Please try again.')),
+          const SnackBar(
+            content: Text('Unable to open your profile. Please try again.'),
+          ),
         );
       }
     } finally {
-      if (mounted) setState(() => _openingInfo = false);
+      if (mounted) {
+        setState(() => _openingInfo = false);
+      }
     }
   }
 
@@ -519,11 +689,11 @@ class _HomeScreenState extends State<HomeScreen> {
     add: () => _form(category: category),
     settings: _settings,
   );
+
   @override
   Widget build(BuildContext context) => MiraDisplay(builder: _content);
 
   Widget _content(BuildContext context) {
-    // LOADING STATE
     if (_loadingReminders) {
       return Scaffold(
         backgroundColor: miraPrefs.page,
@@ -531,7 +701,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    // DATABASE ERROR STATE
     if (_reminderLoadFailed) {
       return Scaffold(
         backgroundColor: miraPrefs.page,
