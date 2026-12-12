@@ -19,6 +19,8 @@ import 'services/my_info_service.dart';
 import 'services/emergency_contact_service.dart';
 import 'services/medical_info_service.dart';
 import 'services/medication_service.dart';
+import 'services/settings_service.dart';
+import 'services/alarm_service.dart';
 
 part 'settings_screen.dart';
 part 'reminder_list_screen.dart';
@@ -159,6 +161,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
 
     miraPrefs.load();
+
+    // Bring this user's saved settings (UserSettings table) onto the screen.
+    unawaited(
+      SettingsService.instance.loadSettings().then((_) {}, onError: (_) {}),
+    );
 
     _now = DateTime.now();
     _profile = _emptyInfo(widget.displayName);
