@@ -32,7 +32,6 @@ class MainActivity : FlutterActivity() {
             try {
                 when (call.method) {
 
-                    // MANUAL ALARM PLAYBACK
                     "playAlarm" -> {
 
                         val soundIndex =
@@ -86,7 +85,6 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
 
-                    // STOP CURRENT ALARM
                     "stopAlarm" -> {
 
                         stopCurrentAlarm()
@@ -94,7 +92,6 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
 
-                    // CHECK ALARM PLAYBACK STATUS
                     "isAlarmPlaying" -> {
 
                         result.success(
@@ -102,7 +99,6 @@ class MainActivity : FlutterActivity() {
                         )
                     }
 
-                    // SCHEDULE WEEKLY REMINDER
                     "scheduleReminder" -> {
 
                         val id =
@@ -152,7 +148,6 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
 
-                    // CANCEL ONE SCHEDULED REMINDER
                     "cancelReminder" -> {
 
                         val id =
@@ -166,6 +161,10 @@ class MainActivity : FlutterActivity() {
                         }
 
                         MiraAlarmScheduler.cancel(
+                            applicationContext,
+                            id
+                        )
+                        MiraSnoozeScheduler.cancel(
                             applicationContext,
                             id
                         )
@@ -186,7 +185,6 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
 
-                    // DISMISS A COMPLETED REMINDER OCCURRENCE
                     "dismissReminderOccurrence" -> {
 
                         val id =
@@ -221,7 +219,6 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
 
-                    // GET SAVED SCHEDULED REMINDER IDS
                     "getPendingReminderIds" -> {
 
                         val ids =
@@ -232,12 +229,14 @@ class MainActivity : FlutterActivity() {
                         result.success(ids)
                     }
 
-                    // CANCEL ALL SCHEDULED REMINDERS
                     "cancelAllReminders" -> {
 
                         stopCurrentAlarm()
 
                         MiraAlarmScheduler.cancelAll(
+                            applicationContext
+                        )
+                        MiraSnoozeScheduler.cancelAll(
                             applicationContext
                         )
 
@@ -264,14 +263,17 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
-
-    // DISMISS ONLY THE MATCHING REMINDER OCCURRENCE
     private fun dismissReminderOccurrence(
         id: Int,
         occurrenceDate: String
     ) {
 
-        // Stop matching playback independently of notification visibility
+        MiraSnoozeScheduler.cancelOccurrence(
+            applicationContext,
+            id,
+            occurrenceDate
+        )
+
         val matchingAlarm =
             MiraAlarmForegroundService.activeNotificationId == id &&
             MiraAlarmForegroundService.activeOccurrenceDate == occurrenceDate
@@ -296,11 +298,9 @@ class MainActivity : FlutterActivity() {
         if (matchingNotification != null) {
             manager.cancel(id)
         }
-
-        // Keep the weekly alarm schedule unchanged.
     }
 
-    // STOP FOREGROUND SERVICE AND ALARM PLAYER
+
     private fun stopCurrentAlarm() {
 
         stopService(

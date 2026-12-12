@@ -14,6 +14,7 @@ class MiraAlarmRestoreReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent
     ) {
+
         val supportedActions = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
@@ -30,11 +31,11 @@ class MiraAlarmRestoreReceiver : BroadcastReceiver() {
             Context.ALARM_SERVICE
         ) as AlarmManager
 
-        // Check exact alarm permission
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             !manager.canScheduleExactAlarms()
         ) {
+
             Log.w(
                 "MiraAlarmRestore",
                 "Exact alarm permission is disabled."
@@ -43,14 +44,16 @@ class MiraAlarmRestoreReceiver : BroadcastReceiver() {
             return
         }
 
-        val ids = MiraAlarmScheduler.getPendingIds(context)
+        val weeklyIds =
+            MiraAlarmScheduler.getPendingIds(context)
 
-        var restored = 0
-        var failed = 0
+        var weeklyRestored = 0
+        var weeklyFailed = 0
 
-        // Restore all saved weekly alarms
-        for (id in ids) {
+        for (id in weeklyIds) {
+
             try {
+
                 val data = MiraAlarmScheduler.getAlarm(
                     context,
                     id
@@ -61,14 +64,53 @@ class MiraAlarmRestoreReceiver : BroadcastReceiver() {
                     data
                 )
 
-                restored++
+                weeklyRestored++
 
             } catch (error: Exception) {
-                failed++
+
+                weeklyFailed++
 
                 Log.e(
                     "MiraAlarmRestore",
-                    "Unable to restore alarm $id.",
+                    "Unable to restore weekly alarm $id.",
+                    error
+                )
+            }
+        }
+
+        val snoozeIds =
+            MiraSnoozeScheduler.getPendingIds(context)
+
+        var snoozeRestored = 0
+        var snoozeSkipped = 0
+        var snoozeFailed = 0
+
+        for (id in snoozeIds) {
+
+            try {
+
+                val restored =
+                    MiraSnoozeScheduler.restore(
+                        context,
+                        id
+                    )
+
+                if (restored) {
+
+                    snoozeRestored++
+
+                } else {
+
+                    snoozeSkipped++
+                }
+
+            } catch (error: Exception) {
+
+                snoozeFailed++
+
+                Log.e(
+                    "MiraAlarmRestore",
+                    "Unable to restore snoozed alarm $id.",
                     error
                 )
             }
@@ -77,7 +119,11 @@ class MiraAlarmRestoreReceiver : BroadcastReceiver() {
         Log.d(
             "MiraAlarmRestore",
             "Action: ${intent.action} | " +
-                "Restored: $restored | Failed: $failed"
+                "Weekly restored: $weeklyRestored | " +
+                "Weekly failed: $weeklyFailed | " +
+                "Snooze restored: $snoozeRestored | " +
+                "Snooze skipped: $snoozeSkipped | " +
+                "Snooze failed: $snoozeFailed"
         )
     }
 }

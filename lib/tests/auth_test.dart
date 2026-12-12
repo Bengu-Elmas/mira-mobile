@@ -27,14 +27,12 @@ void main() async {
   try {
     debugPrint('===== AUTH TEST STARTED =====');
 
-    // Make sure there is no existing account
     if (await repository.getLocalUser() != null) {
       throw StateError('Database already contains a user.');
     }
 
     await auth.logout();
 
-    // 1. Registration
     await auth.startRegistration(
       fullName: 'Mira Test User',
       gender: 'Female',
@@ -47,7 +45,6 @@ void main() async {
       'Registration prepared without saving user',
     );
 
-    // 2. Incorrect OTP
     bool wrongOtpRejected = false;
 
     try {
@@ -66,7 +63,6 @@ void main() async {
       'No user created with incorrect OTP',
     );
 
-    // 3. Correct OTP
     final user = await auth.verifyOtp('123456');
 
     check(
@@ -74,7 +70,6 @@ void main() async {
       'User registered successfully',
     );
 
-    // 4. Default settings
     final settings = await db.query(
       'UserSettings',
       where: 'UserId = ?',
@@ -87,13 +82,11 @@ void main() async {
       'Default user settings created',
     );
 
-    // 5. Session
     check(
       await auth.isLoggedIn(),
       'User session created',
     );
 
-    // 6. Logout
     await auth.logout();
 
     check(
@@ -106,7 +99,6 @@ void main() async {
       'Account preserved after logout',
     );
 
-    // 7. Login
     await auth.startLogin('05550000099');
 
     final loggedInUser =
@@ -117,7 +109,6 @@ void main() async {
       'Login successful',
     );
 
-    // 8. Current user
     final currentUser = await auth.getCurrentUser();
 
     check(
@@ -125,7 +116,6 @@ void main() async {
       'Current user retrieved',
     );
 
-    // 9. Delete test account
     await auth.deleteAccount();
 
     check(
@@ -138,7 +128,6 @@ void main() async {
       'Session cleared after account deletion',
     );
 
-    // 10. Cascade deletion
     final remainingSettings = await db.query(
       'UserSettings',
       where: 'UserId = ?',

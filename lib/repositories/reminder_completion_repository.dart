@@ -5,7 +5,6 @@ import '../database/database_helper.dart';
 class ReminderCompletionRepository {
   final DatabaseHelper _databaseHelper = DatabaseHelper.instance;
 
-  // GET COMPLETED REMINDER IDS FOR A SPECIFIC DATE
   Future<Set<int>> getCompletedReminderIds(
     int userId,
     String completionDate,
@@ -27,7 +26,6 @@ class ReminderCompletionRepository {
     return rows.map((row) => row['ReminderId'] as int).toSet();
   }
 
-  // MARK OR UNMARK A REMINDER AS COMPLETED
   Future<void> setCompleted({
     required int userId,
     required int reminderId,

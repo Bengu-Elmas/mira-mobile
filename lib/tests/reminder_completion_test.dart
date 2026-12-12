@@ -104,13 +104,11 @@ Future<List<String>> runCompletionTests() async {
 
     temporaryId = id;
 
-    // TEST 1: Initial completion status
     check(
       !await completionService.isCompleted(reminderId: id, date: today),
       'New reminder is not completed.',
     );
 
-    // TEST 2: Mark as completed
     await completionService.setCompleted(
       reminderId: id,
       date: today,
@@ -122,12 +120,10 @@ Future<List<String>> runCompletionTests() async {
       'Reminder marked as completed.',
     );
 
-    // TEST 3: Retrieve completed reminder IDs
     final completedIds = await completionService.getCompletedReminderIds(today);
 
     check(completedIds.contains(id), 'Completed reminder ID retrieved.');
 
-    // TEST 4: Duplicate completion prevention
     await completionService.setCompleted(
       reminderId: id,
       date: today,
@@ -149,13 +145,11 @@ Future<List<String>> runCompletionTests() async {
 
     check(duplicateRows.length == 1, 'Duplicate completion prevented.');
 
-    // TEST 5: Date independence
     check(
       !await completionService.isCompleted(reminderId: id, date: yesterday),
       'Completion does not affect other dates.',
     );
 
-    // TEST 6: Complete another date
     await completionService.setCompleted(
       reminderId: id,
       date: yesterday,
@@ -167,13 +161,11 @@ Future<List<String>> runCompletionTests() async {
       'Another date completed independently.',
     );
 
-    // TEST 7: Original date remains completed
     check(
       await completionService.isCompleted(reminderId: id, date: today),
       'Original date remains completed.',
     );
 
-    // TEST 8: Unmark completion
     await completionService.setCompleted(
       reminderId: id,
       date: today,
@@ -185,13 +177,11 @@ Future<List<String>> runCompletionTests() async {
       'Completion removed successfully.',
     );
 
-    // TEST 9: Other date remains completed
     check(
       await completionService.isCompleted(reminderId: id, date: yesterday),
       'Removing one date does not affect another.',
     );
 
-    // TEST 10: Repeated unmark operation
     await completionService.setCompleted(
       reminderId: id,
       date: today,
@@ -203,7 +193,6 @@ Future<List<String>> runCompletionTests() async {
       'Repeated unmark operation is safe.',
     );
 
-    // TEST 11: Unscheduled day validation
     bool invalidDayRejected = false;
 
     try {
@@ -219,7 +208,6 @@ Future<List<String>> runCompletionTests() async {
 
     check(invalidDayRejected, 'Unscheduled day rejected.');
 
-    // TEST 12: Cascade delete
     await reminderService.deleteReminder(id);
 
     temporaryId = null;
@@ -232,7 +220,6 @@ Future<List<String>> runCompletionTests() async {
 
     check(remainingRows.isEmpty, 'Deleting reminder removes its completions.');
 
-    // TEST 13: Invalid reminder validation
     bool invalidReminderRejected = false;
 
     try {

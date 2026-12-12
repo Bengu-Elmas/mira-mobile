@@ -114,7 +114,6 @@ class _NotificationIntegrationTestScreenState
 
       final categoryId = categories.first.id;
 
-      // TEST 1: CREATE REMINDER
       final idA = await _reminders.createReminder(
         categoryId: categoryId,
         name: 'Integration Test A',
@@ -133,7 +132,6 @@ class _NotificationIntegrationTestScreenState
         'Reminder created in SQLite.',
       );
 
-      // TEST 2: AUTOMATIC SCHEDULING
       _checkNotificationError(idA);
 
       var pending =
@@ -151,7 +149,6 @@ class _NotificationIntegrationTestScreenState
         'Three notifications automatically scheduled.',
       );
 
-      // TEST 3: SECOND REMINDER
       final idB = await _reminders.createReminder(
         categoryId: categoryId,
         name: 'Integration Test B',
@@ -174,7 +171,6 @@ class _NotificationIntegrationTestScreenState
         'Second reminder scheduled independently.',
       );
 
-      // TEST 4: UPDATE REMINDER
       await _reminders.updateReminder(
         reminderId: idA,
         categoryId: categoryId,
@@ -200,7 +196,6 @@ class _NotificationIntegrationTestScreenState
         'Reminder updated in SQLite.',
       );
 
-      // TEST 5: REPLACE NOTIFICATIONS
       _checkNotificationError(idA);
 
       pending =
@@ -218,7 +213,6 @@ class _NotificationIntegrationTestScreenState
         'Old notifications replaced with new notifications.',
       );
 
-      // TEST 6: DELETE REMINDER
       await _reminders.deleteReminder(idA);
 
       final deleted =
@@ -229,7 +223,6 @@ class _NotificationIntegrationTestScreenState
         'Reminder deleted from SQLite.',
       );
 
-      // TEST 7: CANCEL NOTIFICATIONS
       _checkNotificationError(idA);
 
       pending =
@@ -240,7 +233,6 @@ class _NotificationIntegrationTestScreenState
         'Deleted reminder notifications cancelled.',
       );
 
-      // TEST 8: REMINDER INDEPENDENCE
       final remainingB =
           await _reminders.getReminderById(idB);
 
@@ -252,7 +244,6 @@ class _NotificationIntegrationTestScreenState
       _failed++;
       _log('FAIL: $error');
     } finally {
-      // CLEAN UP TEMPORARY TEST DATA
       for (final id in temporaryIds) {
         try {
           final reminder =

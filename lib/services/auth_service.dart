@@ -54,7 +54,6 @@ class AuthService {
     _pendingLoginId = null;
   }
 
-  // Prepare registration
   Future<void> startRegistration({
     required String fullName,
     required String gender,
@@ -203,7 +202,6 @@ class AuthService {
   }
 
   
-    // DELETE ACCOUNT AND CANCEL NOTIFICATIONS
   Future<void> deleteAccount() async {
     final user = await getCurrentUser();
 

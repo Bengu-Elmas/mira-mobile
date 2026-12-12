@@ -18,7 +18,6 @@ class ReminderCompletionService {
 
   final NotificationService _notificationService = NotificationService.instance;
 
-  // CHECK CURRENT USER
   Future<int> _requireUserId() async {
     final user = await AuthService.instance.getCurrentUser();
 
@@ -29,7 +28,6 @@ class ReminderCompletionService {
     return user.id!;
   }
 
-  // CONVERT DATE TO YYYY-MM-DD
   String _formatDate(DateTime date) {
     final localDate = date.toLocal();
 
@@ -42,19 +40,16 @@ class ReminderCompletionService {
     return '$year-$month-$day';
   }
 
-  // GET COMPLETED REMINDERS FOR A SPECIFIC DATE
   Future<Set<int>> getCompletedReminderIds(DateTime date) async {
     final userId = await _requireUserId();
 
     return _repository.getCompletedReminderIds(userId, _formatDate(date));
   }
 
-  // GET TODAY'S COMPLETED REMINDERS
   Future<Set<int>> getTodayCompletedReminderIds() async {
     return getCompletedReminderIds(DateTime.now());
   }
 
-  // MARK OR UNMARK A REMINDER
   Future<void> setCompleted({
     required int reminderId,
     required DateTime date,
@@ -78,7 +73,6 @@ class ReminderCompletionService {
       }
     }
 
-    // Save completion status to the database.
     await _repository.setCompleted(
       userId: userId,
       reminderId: reminderId,
@@ -86,7 +80,6 @@ class ReminderCompletionService {
       completed: completed,
     );
 
-    // Dismiss the notification when marked completed.
     if (completed) {
       await _dismissCompletedNotification(
         reminderId: reminderId,
@@ -95,7 +88,6 @@ class ReminderCompletionService {
     }
   }
 
-  // DISMISS COMPLETED REMINDER NOTIFICATION
   Future<void> _dismissCompletedNotification({
     required int reminderId,
     required DateTime date,
@@ -117,7 +109,6 @@ class ReminderCompletionService {
     }
   }
 
-  // CHECK COMPLETION STATUS
   Future<bool> isCompleted({
     required int reminderId,
     required DateTime date,

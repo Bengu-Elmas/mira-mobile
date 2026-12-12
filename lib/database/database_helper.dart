@@ -4,19 +4,16 @@ import 'package:path/path.dart';
 import 'database_tables.dart';
 
 class DatabaseHelper {
-  // Singleton
   static final DatabaseHelper instance = DatabaseHelper._();
 
   DatabaseHelper._();
 
   Future<Database>? _databaseFuture;
 
-  // Database connection
   Future<Database> get database {
     return _databaseFuture ??= _initDatabase();
   }
 
-  // Initialize database
   Future<Database> _initDatabase() async {
     final databasePath = await getDatabasesPath();
     final path = join(databasePath, 'mira.db');
@@ -29,12 +26,10 @@ class DatabaseHelper {
     );
   }
 
-  // Enable foreign keys
   Future<void> _onConfigure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
   }
 
-  // Create tables
   Future<void> _onCreate(Database db, int version) async {
     await db.execute(DatabaseTables.createUsers);
     await db.execute(DatabaseTables.createCategories);
@@ -51,7 +46,6 @@ class DatabaseHelper {
     await _seedCategories(db);
   }
 
-  // Insert default categories
   Future<void> _seedCategories(Database db) async {
     await db.insert('Categories', {
       'Id': 1,

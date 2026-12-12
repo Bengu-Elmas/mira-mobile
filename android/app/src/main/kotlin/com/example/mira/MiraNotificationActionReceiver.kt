@@ -20,8 +20,14 @@ class MiraNotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_MARK_AS_DONE =
             "com.example.mira.MARK_AS_DONE"
 
+        const val ACTION_SNOOZE =
+            "com.example.mira.SNOOZE"
+
         const val ACTION_COMPLETION_CHANGED =
             "com.example.mira.COMPLETION_CHANGED"
+
+        private val pendingActions =
+            mutableSetOf<Pair<Int, String>>()
 
         fun createMarkAsDoneIntent(
             context: Context,
@@ -29,15 +35,48 @@ class MiraNotificationActionReceiver : BroadcastReceiver() {
             occurrenceDate: String
         ): PendingIntent {
 
+            return createActionIntent(
+                context,
+                notificationId,
+                occurrenceDate,
+                ACTION_MARK_AS_DONE,
+                "done"
+            )
+        }
+
+        fun createSnoozeIntent(
+            context: Context,
+            notificationId: Int,
+            occurrenceDate: String
+        ): PendingIntent {
+
+            return createActionIntent(
+                context,
+                notificationId,
+                occurrenceDate,
+                ACTION_SNOOZE,
+                "snooze"
+            )
+        }
+
+        private fun createActionIntent(
+            context: Context,
+            notificationId: Int,
+            occurrenceDate: String,
+            actionName: String,
+            actionPath: String
+        ): PendingIntent {
+
             val intent = Intent(
                 context,
                 MiraNotificationActionReceiver::class.java
             ).apply {
 
-                action = ACTION_MARK_AS_DONE
+                action = actionName
 
                 data = Uri.parse(
-                    "mira://reminder/$notificationId/$occurrenceDate/done"
+                    "mira://reminder/$notificationId/" +
+                        "$occurrenceDate/$actionPath"
                 )
 
                 putExtra(
@@ -66,7 +105,12 @@ class MiraNotificationActionReceiver : BroadcastReceiver() {
         intent: Intent
     ) {
 
-        if (intent.action != ACTION_MARK_AS_DONE) {
+        val action = intent.action
+
+        if (
+            action != ACTION_MARK_AS_DONE &&
+            action != ACTION_SNOOZE
+        ) {
             return
         }
 
@@ -87,36 +131,94 @@ class MiraNotificationActionReceiver : BroadcastReceiver() {
         }
 
         val date = try {
+
             LocalDate.parse(occurrenceDate)
+
         } catch (error: Exception) {
+
             return
         }
 
-        if (date.dayOfWeek.value != notificationId % 8) {
+        if (
+            date.dayOfWeek.value != notificationId % 8
+        ) {
+            return
+        }
+
+        val appContext = context.applicationContext
+
+        if (
+            !hasMatchingNotification(
+                appContext,
+                notificationId,
+                occurrenceDate
+            )
+        ) {
+            return
+        }
+
+        val actionKey =
+            notificationId to occurrenceDate
+
+        if (!pendingActions.add(actionKey)) {
             return
         }
 
         val reminderId = notificationId / 8
 
-        val appContext = context.applicationContext
-
         val pendingResult = goAsync()
 
         Thread {
 
-            val completed = try {
+            val success = try {
 
-                MiraCompletionWriter.markAsDone(
-                    appContext,
-                    reminderId,
-                    occurrenceDate
-                )
+                if (action == ACTION_MARK_AS_DONE) {
+
+                    val completed =
+                        MiraCompletionWriter.markAsDone(
+                            appContext,
+                            reminderId,
+                            occurrenceDate
+                        )
+
+                    if (completed) {
+
+                        try {
+
+                            MiraSnoozeScheduler.cancelOccurrence(
+                                appContext,
+                                notificationId,
+                                occurrenceDate
+                            )
+
+                        } catch (error: Exception) {
+
+                            Log.e(
+                                "MiraNotificationAction",
+                                "Unable to cancel snoozed alarm.",
+                                error
+                            )
+                        }
+                    }
+
+                    completed
+
+                } else {
+
+                    MiraSnoozeScheduler.schedule(
+                        appContext,
+                        notificationId,
+                        occurrenceDate
+                    )
+
+                    true
+                }
 
             } catch (error: Exception) {
 
                 Log.e(
                     "MiraNotificationAction",
-                    "Unable to complete reminder.",
+                    "Notification action failed.",
                     error
                 )
 
@@ -127,7 +229,7 @@ class MiraNotificationActionReceiver : BroadcastReceiver() {
 
                 try {
 
-                    if (completed) {
+                    if (success) {
 
                         dismissOccurrence(
                             appContext,
@@ -135,42 +237,53 @@ class MiraNotificationActionReceiver : BroadcastReceiver() {
                             occurrenceDate
                         )
 
-                        val updateIntent = Intent(
-                            ACTION_COMPLETION_CHANGED
-                        ).apply {
+                        if (action == ACTION_MARK_AS_DONE) {
 
-                            setPackage(appContext.packageName)
-
-                            putExtra(
-                                "reminderId",
-                                reminderId
+                            sendCompletionUpdate(
+                                appContext,
+                                reminderId,
+                                occurrenceDate
                             )
 
-                            putExtra(
-                                MiraAlarmReceiver.EXTRA_OCCURRENCE_DATE,
-                                occurrenceDate
+                            Toast.makeText(
+                                appContext,
+                                "Reminder completed.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+
+                            Log.d(
+                                "MiraNotificationAction",
+                                "Reminder $reminderId completed " +
+                                    "on $occurrenceDate."
+                            )
+
+                        } else {
+
+                            Toast.makeText(
+                                appContext,
+                                "Reminder snoozed for 10 minutes.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+
+                            Log.d(
+                                "MiraNotificationAction",
+                                "Reminder $reminderId snoozed " +
+                                    "on $occurrenceDate."
                             )
                         }
 
-                        appContext.sendBroadcast(updateIntent)
-
-                        Log.d(
-                            "MiraNotificationAction",
-                            "Reminder $reminderId completed " +
-                                "on $occurrenceDate."
-                        )
-
-                        Toast.makeText(
-                            appContext,
-                            "Reminder completed.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-
                     } else {
 
+                        val message =
+                            if (action == ACTION_MARK_AS_DONE) {
+                                "Unable to complete reminder."
+                            } else {
+                                "Unable to snooze reminder."
+                            }
+
                         Toast.makeText(
                             appContext,
-                            "Unable to complete reminder.",
+                            message,
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -179,17 +292,64 @@ class MiraNotificationActionReceiver : BroadcastReceiver() {
 
                     Log.e(
                         "MiraNotificationAction",
-                        "Completion action failed.",
+                        "Unable to finalize action.",
                         error
                     )
 
                 } finally {
+
+                    pendingActions.remove(actionKey)
 
                     pendingResult.finish()
                 }
             }
 
         }.start()
+    }
+
+    private fun sendCompletionUpdate(
+        context: Context,
+        reminderId: Int,
+        occurrenceDate: String
+    ) {
+
+        val updateIntent = Intent(
+            ACTION_COMPLETION_CHANGED
+        ).apply {
+
+            setPackage(context.packageName)
+
+            putExtra(
+                "reminderId",
+                reminderId
+            )
+
+            putExtra(
+                MiraAlarmReceiver.EXTRA_OCCURRENCE_DATE,
+                occurrenceDate
+            )
+        }
+
+        context.sendBroadcast(updateIntent)
+    }
+
+    private fun hasMatchingNotification(
+        context: Context,
+        notificationId: Int,
+        occurrenceDate: String
+    ): Boolean {
+
+        val manager = context.getSystemService(
+            NotificationManager::class.java
+        )
+
+        return manager.activeNotifications.any {
+
+            it.id == notificationId &&
+                it.notification.extras.getString(
+                    MiraAlarmReceiver.EXTRA_OCCURRENCE_DATE
+                ) == occurrenceDate
+        }
     }
 
     private fun dismissOccurrence(
@@ -220,16 +380,13 @@ class MiraNotificationActionReceiver : BroadcastReceiver() {
             NotificationManager::class.java
         )
 
-        val matchingNotification =
-            manager.activeNotifications.any {
-
-                it.id == notificationId &&
-                it.notification.extras.getString(
-                    MiraAlarmReceiver.EXTRA_OCCURRENCE_DATE
-                ) == occurrenceDate
-            }
-
-        if (matchingNotification) {
+        if (
+            hasMatchingNotification(
+                context,
+                notificationId,
+                occurrenceDate
+            )
+        ) {
 
             manager.cancel(notificationId)
         }

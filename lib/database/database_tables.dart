@@ -21,7 +21,6 @@ class DatabaseTables {
     )
   ''';
 
-    // 3. Reminders Table
   static const String createReminders = '''
     CREATE TABLE Reminders (
       Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -39,7 +38,6 @@ class DatabaseTables {
     )
   ''';
 
-    // 4. ReminderDays Table
   static const String createReminderDays = '''
     CREATE TABLE ReminderDays (
       ReminderId INTEGER NOT NULL,
@@ -51,7 +49,6 @@ class DatabaseTables {
     )
   ''';
 
-    // 5. ReminderCompletions Table
   static const String createReminderCompletions = '''
     CREATE TABLE ReminderCompletions (
       ReminderId INTEGER NOT NULL,
@@ -63,7 +60,6 @@ class DatabaseTables {
     )
   ''';
 
-    // 6. EmergencyContacts Table
   static const String createEmergencyContacts = '''
     CREATE TABLE EmergencyContacts (
       Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -76,7 +72,6 @@ class DatabaseTables {
     )
   ''';
 
-    // 7. MedicalConditions Table
   static const String createMedicalConditions = '''
     CREATE TABLE MedicalConditions (
       Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,7 +83,6 @@ class DatabaseTables {
     )
   ''';
 
-    // 8. Allergies Table
   static const String createAllergies = '''
     CREATE TABLE Allergies (
       Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,7 +96,6 @@ class DatabaseTables {
     )
   ''';
 
-    // 9. MedicalDetails Table
   static const String createMedicalDetails = '''
     CREATE TABLE MedicalDetails (
       UserId INTEGER PRIMARY KEY,
@@ -113,7 +106,6 @@ class DatabaseTables {
     )
   ''';
 
-    // 10. Medications Table
   static const String createMedications = '''
     CREATE TABLE Medications (
       Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -127,7 +119,6 @@ class DatabaseTables {
     )
   ''';
 
-    // 11. UserSettings Table
   static const String createUserSettings = '''
     CREATE TABLE UserSettings (
       UserId INTEGER PRIMARY KEY,

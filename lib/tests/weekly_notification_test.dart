@@ -115,7 +115,6 @@ class _WeeklyNotificationTestScreenState
 
       final expectedB = reminderB * 8 + 2;
 
-      // TEST 1: SCHEDULE MULTIPLE DAYS
       await _service.scheduleWeeklyReminder(
         reminderId: reminderA,
         name: 'Test Reminder A',
@@ -133,7 +132,6 @@ class _WeeklyNotificationTestScreenState
         'Three weekly notifications scheduled.',
       );
 
-      // TEST 2: DUPLICATE DAYS
       await _service.scheduleWeeklyReminder(
         reminderId: reminderA,
         name: 'Test Reminder A',
@@ -149,7 +147,6 @@ class _WeeklyNotificationTestScreenState
         'Duplicate weekdays prevented.',
       );
 
-      // TEST 3: SECOND REMINDER
       await _service.scheduleWeeklyReminder(
         reminderId: reminderB,
         name: 'Test Reminder B',
@@ -165,13 +162,11 @@ class _WeeklyNotificationTestScreenState
         'Second reminder scheduled.',
       );
 
-      // TEST 4: UNIQUE NOTIFICATION IDS
       _check(
         pending.intersection(testIds).length == 4,
         'Four unique notification IDs created.',
       );
 
-      // TEST 5: CANCEL REMINDER A
       await _service.cancelReminderNotifications(reminderA);
 
       pending = await _service.getPendingNotificationIds();
@@ -181,13 +176,11 @@ class _WeeklyNotificationTestScreenState
         'All notifications of reminder A cancelled.',
       );
 
-      // TEST 6: REMINDER INDEPENDENCE
       _check(
         pending.contains(expectedB),
         'Cancelling reminder A does not affect reminder B.',
       );
 
-      // TEST 7: CANCEL REMINDER B
       await _service.cancelReminderNotifications(reminderB);
 
       pending = await _service.getPendingNotificationIds();
@@ -197,7 +190,6 @@ class _WeeklyNotificationTestScreenState
         'All test notifications cancelled.',
       );
 
-      // TEST 8: INVALID WEEKDAY
       var invalidDayRejected = false;
 
       try {
@@ -216,7 +208,6 @@ class _WeeklyNotificationTestScreenState
         'Invalid weekday rejected.',
       );
 
-      // TEST 9: INVALID TIME
       var invalidTimeRejected = false;
 
       try {
@@ -235,7 +226,6 @@ class _WeeklyNotificationTestScreenState
         'Invalid reminder time rejected.',
       );
 
-      // TEST 10: EMPTY DAYS
       var emptyDaysRejected = false;
 
       try {
