@@ -7,7 +7,6 @@ class User {
   final String? address;
   final String? createdAt;
 
-  
   User({
     this.id,
     required this.fullName,
@@ -18,7 +17,6 @@ class User {
     this.createdAt,
   });
 
-  
   Map<String, dynamic> toMap() {
     return {
       if (id != null) 'Id': id,
@@ -31,7 +29,6 @@ class User {
     };
   }
 
-  
   factory User.fromMap(Map<String, dynamic> map) {
     return User(
       id: map['Id'] as int?,
