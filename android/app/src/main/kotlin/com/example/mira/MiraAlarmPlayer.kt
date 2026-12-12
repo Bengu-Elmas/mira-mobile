@@ -34,7 +34,6 @@ object MiraAlarmPlayer {
 
         stop()
 
-        // Silent mode
         if (soundIndex == 2) return
 
         val soundResource = when (soundIndex) {
@@ -69,7 +68,6 @@ object MiraAlarmPlayer {
                 true
             }
 
-            // Keep the CPU awake during alarm playback
             mediaPlayer.setWakeMode(
                 context,
                 PowerManager.PARTIAL_WAKE_LOCK
@@ -79,7 +77,6 @@ object MiraAlarmPlayer {
             player = mediaPlayer
             mediaPlayer.start()
 
-            // Automatically stop when the duration expires
             handler.postDelayed(
                 stopTask,
                 durationSeconds * 1000L

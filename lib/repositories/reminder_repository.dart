@@ -6,7 +6,6 @@ import '../models/reminder.dart';
 class ReminderRepository {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
 
-  // CREATE
   Future<int> createReminder(Reminder reminder, List<int> days) async {
     final validDays = _normalizeDays(days);
     final db = await _dbHelper.database;
@@ -25,7 +24,6 @@ class ReminderRepository {
     });
   }
 
-  // READ ALL
   Future<List<Reminder>> getReminders(int userId, {int? categoryId}) async {
     final db = await _dbHelper.database;
 
@@ -41,7 +39,6 @@ class ReminderRepository {
     return result.map(Reminder.fromMap).toList();
   }
 
-  // READ BY ID
   Future<Reminder?> getReminderById(int reminderId, int userId) async {
     final db = await _dbHelper.database;
 
@@ -59,7 +56,6 @@ class ReminderRepository {
     return Reminder.fromMap(result.first);
   }
 
-  // READ REPEAT DAYS
   Future<List<int>> getReminderDays(int reminderId, int userId) async {
     final db = await _dbHelper.database;
 
@@ -79,7 +75,6 @@ class ReminderRepository {
     return result.map((row) => row['DayOfWeek'] as int).toList();
   }
 
-  // READ REMINDERS FOR A SPECIFIC DAY
   Future<List<Reminder>> getRemindersForDay(int userId, int dayOfWeek) async {
     if (dayOfWeek < 1 || dayOfWeek > 7) {
       throw ArgumentError('Invalid day of week.');
@@ -103,7 +98,6 @@ class ReminderRepository {
     return result.map(Reminder.fromMap).toList();
   }
 
-  // UPDATE
   Future<int> updateReminder(Reminder reminder, List<int> days) async {
     final reminderId = reminder.id;
 
@@ -151,7 +145,6 @@ class ReminderRepository {
     });
   }
 
-  // DELETE
   Future<int> deleteReminder(int reminderId, int userId) async {
     final db = await _dbHelper.database;
 
@@ -162,7 +155,6 @@ class ReminderRepository {
     );
   }
 
-  // VALIDATE AND NORMALIZE REPEAT DAYS
   List<int> _normalizeDays(List<int> days) {
     if (days.isEmpty) {
       throw ArgumentError('At least one repeat day is required.');
@@ -175,7 +167,6 @@ class ReminderRepository {
     return days.toSet().toList()..sort();
   }
 
-  // INSERT REPEAT DAYS
   Future<void> _insertReminderDays(
     Transaction txn,
     int reminderId,

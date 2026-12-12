@@ -74,7 +74,6 @@ class MiraAlarmForegroundService : Service() {
 
         try {
 
-            // Ignore cancelled or completed reminders
             if (notificationId >= 9) {
 
                 val cancelled =
@@ -144,7 +143,6 @@ class MiraAlarmForegroundService : Service() {
                 durationSeconds
             )
 
-            // Silent mode
             if (soundIndex == 2) {
                 stopSelf()
                 return START_NOT_STICKY
@@ -176,7 +174,6 @@ class MiraAlarmForegroundService : Service() {
         return START_NOT_STICKY
     }
 
-    // CREATE ALARM PLAYBACK NOTIFICATION CHANNEL
     private fun createNotificationChannel() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -198,7 +195,6 @@ class MiraAlarmForegroundService : Service() {
         }
     }
 
-    // CREATE ACTIVE ALARM NOTIFICATION
     private fun createNotification(
         title: String
     ): Notification {
@@ -251,7 +247,6 @@ class MiraAlarmForegroundService : Service() {
         return builder.build()
     }
 
-    // CLEAN UP WHEN THE SERVICE STOPS
     override fun onDestroy() {
 
         activeNotificationId = null

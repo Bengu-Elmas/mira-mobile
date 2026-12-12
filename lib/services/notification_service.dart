@@ -18,7 +18,6 @@ class NotificationService {
 
   bool _initialized = false;
 
-  // INITIALIZE NOTIFICATION SYSTEM
   Future<void> initialize() async {
     if (_initialized) return;
 
@@ -43,7 +42,6 @@ class NotificationService {
     _initialized = true;
   }
 
-  // REQUEST NOTIFICATION PERMISSION
   Future<bool> requestNotificationPermission() async {
     await initialize();
 
@@ -57,7 +55,6 @@ class NotificationService {
     return await android.requestNotificationsPermission() ?? false;
   }
 
-  // REQUEST EXACT ALARM PERMISSION
   Future<bool> requestExactAlarmPermission() async {
     await initialize();
 
@@ -71,7 +68,6 @@ class NotificationService {
     return await android.requestExactAlarmsPermission() ?? false;
   }
 
-  // SHOW INSTANT TEST NOTIFICATION
   Future<void> showTestNotification() async {
     await initialize();
 
@@ -96,7 +92,6 @@ class NotificationService {
     );
   }
 
-  // SCHEDULE TEST NOTIFICATION
   Future<DateTime> scheduleTestNotification() async {
     await initialize();
 
@@ -128,7 +123,6 @@ class NotificationService {
     return scheduledDate;
   }
 
-  // CHECK PENDING TEST NOTIFICATION
   Future<bool> isTestNotificationPending() async {
     await initialize();
 
@@ -137,7 +131,6 @@ class NotificationService {
     return pending.any((notification) => notification.id == 1);
   }
 
-  // GENERATE UNIQUE NOTIFICATION ID
   int _notificationId(int reminderId, int weekday) {
     if (reminderId <= 0 || reminderId > 268435455) {
       throw ArgumentError('Invalid reminder ID.');
@@ -150,7 +143,6 @@ class NotificationService {
     return reminderId * 8 + weekday;
   }
 
-  // FORMAT OCCURRENCE DATE AS YYYY-MM-DD
   String _formatDate(DateTime date) {
     final localDate = date.toLocal();
 
@@ -163,7 +155,6 @@ class NotificationService {
     return '$year-$month-$day';
   }
 
-  // SCHEDULE WEEKLY REMINDER
   Future<void> scheduleWeeklyReminder({
     required int reminderId,
     required String name,
@@ -214,15 +205,10 @@ class NotificationService {
     for (final day in uniqueDays) {
       final id = _notificationId(reminderId, day);
 
-      // During synchronization, preserve displayed
-      // native notifications unless a legacy
-      // schedule must be migrated.
       if (!preserveDisplayed || legacyIds.contains(id)) {
         await _notifications.cancel(id: id);
       }
 
-      // Schedule or update the native Android alarm
-      // without dismissing its displayed notification.
       await _alarmChannel.invokeMethod<void>('scheduleReminder', {
         'id': id,
         'title': name.trim(),
@@ -234,7 +220,6 @@ class NotificationService {
     }
   }
 
-  // SYNCHRONIZE WITHOUT REMOVING VALID NOTIFICATIONS
   Future<void> synchronizeWeeklyReminder({
     required int reminderId,
     required String name,
@@ -248,8 +233,6 @@ class NotificationService {
         .map((day) => _notificationId(reminderId, day))
         .toSet();
 
-    // Repair valid schedules without dismissing
-    // notifications or stopping active playback.
     await scheduleWeeklyReminder(
       reminderId: reminderId,
       name: name,
@@ -261,8 +244,6 @@ class NotificationService {
 
     final pendingIds = await getPendingNotificationIds();
 
-    // Remove schedules for days that no longer
-    // belong to this reminder.
     final obsoleteIds = pendingIds.where(
       (id) =>
           id >= 9 &&
@@ -276,7 +257,6 @@ class NotificationService {
     }
   }
 
-  // DISMISS NOTIFICATION FOR A SPECIFIC OCCURRENCE
   Future<void> dismissReminderOccurrence({
     required int reminderId,
     required DateTime date,
@@ -293,14 +273,12 @@ class NotificationService {
     });
   }
 
-  // CANCEL ONE SCHEDULED NOTIFICATION
   Future<void> _cancelScheduledNotification(int id) async {
     await _notifications.cancel(id: id);
 
     await _alarmChannel.invokeMethod<void>('cancelReminder', {'id': id});
   }
 
-  // CANCEL ALL NOTIFICATIONS OF A REMINDER
   Future<void> cancelReminderNotifications(int reminderId) async {
     await initialize();
 
@@ -311,7 +289,6 @@ class NotificationService {
     }
   }
 
-  // GET PENDING NOTIFICATION IDS
   Future<Set<int>> getPendingNotificationIds() async {
     await initialize();
 
@@ -327,7 +304,6 @@ class NotificationService {
     };
   }
 
-  // CHECK REQUIRED NOTIFICATION PERMISSIONS
   Future<void> _checkRequiredPermissions() async {
     final android = _notifications
         .resolvePlatformSpecificImplementation<
@@ -353,7 +329,6 @@ class NotificationService {
     }
   }
 
-  // CANCEL ALL MIRA NOTIFICATIONS
   Future<void> cancelAllNotifications() async {
     await initialize();
 

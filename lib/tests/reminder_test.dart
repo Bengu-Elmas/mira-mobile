@@ -71,15 +71,12 @@ Future<void> runReminderTests() async {
   int? testReminderId;
 
   try {
-    // TEST 1: Active user
     check(user?.id != null, 'Active user found');
 
-    // TEST 2: Categories
     final categories = await service.getCategories();
 
     check(categories.length == 3, 'Three categories found');
 
-    // TEST 3: Create reminder
     final id = await service.createReminder(
       categoryId: 1,
       name: 'TEST - Take Medicine',
@@ -92,7 +89,6 @@ Future<void> runReminderTests() async {
 
     check(id > 0, 'Reminder created');
 
-    // TEST 4: Read by ID
     final reminder = await service.getReminderById(id);
 
     check(
@@ -105,17 +101,14 @@ Future<void> runReminderTests() async {
       'Reminder data saved correctly',
     );
 
-    // TEST 5: Repeat days
     final days = await service.getReminderDays(id);
 
     check(days.join(',') == '1,3,5', 'Repeat days saved correctly');
 
-    // TEST 6: Get all reminders
     final allReminders = await service.getReminders();
 
     check(allReminders.any((r) => r.id == id), 'Reminder found in list');
 
-    // TEST 7: Category filtering
     final categoryOne = await service.getReminders(categoryId: 1);
 
     final categoryTwo = await service.getReminders(categoryId: 2);
@@ -125,7 +118,6 @@ Future<void> runReminderTests() async {
       'Category filtering works',
     );
 
-    // TEST 8: Day filtering
     final monday = await service.getRemindersForDate(DateTime(2026, 12, 7));
 
     final tuesday = await service.getRemindersForDate(DateTime(2026, 12, 8));
@@ -135,7 +127,6 @@ Future<void> runReminderTests() async {
       'Repeat day filtering works',
     );
 
-    // TEST 9: Empty name validation
     await expectArgumentError(() async {
       await service.createReminder(
         categoryId: 1,
@@ -145,7 +136,6 @@ Future<void> runReminderTests() async {
       );
     }, 'Empty reminder name rejected');
 
-    // TEST 10: Invalid time validation
     await expectArgumentError(() async {
       await service.createReminder(
         categoryId: 1,
@@ -155,7 +145,6 @@ Future<void> runReminderTests() async {
       );
     }, 'Invalid time rejected');
 
-    // TEST 11: Invalid category validation
     await expectArgumentError(() async {
       await service.createReminder(
         categoryId: 999,
@@ -165,7 +154,6 @@ Future<void> runReminderTests() async {
       );
     }, 'Invalid category rejected');
 
-    // TEST 12: Empty repeat days
     await expectArgumentError(() async {
       await service.createReminder(
         categoryId: 1,
@@ -175,7 +163,6 @@ Future<void> runReminderTests() async {
       );
     }, 'Empty repeat days rejected');
 
-    // TEST 13: Invalid repeat days
     await expectArgumentError(() async {
       await service.createReminder(
         categoryId: 1,
@@ -185,7 +172,6 @@ Future<void> runReminderTests() async {
       );
     }, 'Invalid repeat days rejected');
 
-    // TEST 14: Update reminder
     await service.updateReminder(
       reminderId: id,
       categoryId: 2,
@@ -207,19 +193,16 @@ Future<void> runReminderTests() async {
       'Reminder updated correctly',
     );
 
-    // TEST 15: Update repeat days
     final updatedDays = await service.getReminderDays(id);
 
     check(updatedDays.join(',') == '2,4,6', 'Repeat days updated correctly');
 
-    // TEST 16: Delete reminder
     await service.deleteReminder(id);
 
     final deleted = await service.getReminderById(id);
 
     check(deleted == null, 'Reminder deleted');
 
-    // TEST 17: Cascade deletion
     final db = await DatabaseHelper.instance.database;
 
     final remainingDays = await db.query(
@@ -232,7 +215,6 @@ Future<void> runReminderTests() async {
 
     testReminderId = null;
   } finally {
-    // Clean up the test reminder if a test fails.
     final id = testReminderId;
 
     if (id != null) {

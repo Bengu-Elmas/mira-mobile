@@ -23,7 +23,6 @@ class ReminderService {
 
   final Map<int, String> _notificationErrors = {};
 
-  // GET CURRENT USER ID
   Future<int> _requireUserId() async {
     final user = await _authService.getCurrentUser();
 
@@ -34,14 +33,12 @@ class ReminderService {
     return user.id!;
   }
 
-  // GET CATEGORIES
   Future<List<Category>> getCategories() async {
     await _requireUserId();
 
     return _categoryRepository.getAllCategories();
   }
 
-  // CREATE REMINDER
   Future<int> createReminder({
     required int categoryId,
     required String name,
@@ -80,40 +77,34 @@ class ReminderService {
     return reminderId;
   }
 
-  // GET ALL REMINDERS
   Future<List<Reminder>> getReminders({int? categoryId}) async {
     final userId = await _requireUserId();
 
     return _reminderRepository.getReminders(userId, categoryId: categoryId);
   }
 
-  // GET REMINDER BY ID
   Future<Reminder?> getReminderById(int reminderId) async {
     final userId = await _requireUserId();
 
     return _reminderRepository.getReminderById(reminderId, userId);
   }
 
-  // GET REPEAT DAYS
   Future<List<int>> getReminderDays(int reminderId) async {
     final userId = await _requireUserId();
 
     return _reminderRepository.getReminderDays(reminderId, userId);
   }
 
-  // GET REMINDERS FOR A SPECIFIC DATE
   Future<List<Reminder>> getRemindersForDate(DateTime date) async {
     final userId = await _requireUserId();
 
     return _reminderRepository.getRemindersForDay(userId, date.weekday);
   }
 
-  // GET TODAY'S REMINDERS
   Future<List<Reminder>> getTodayReminders() async {
     return getRemindersForDate(DateTime.now());
   }
 
-  // UPDATE REMINDER
   Future<void> updateReminder({
     required int reminderId,
     required int categoryId,
@@ -159,7 +150,6 @@ class ReminderService {
     );
   }
 
-  // DELETE REMINDER
   Future<void> deleteReminder(int reminderId) async {
     final userId = await _requireUserId();
 
@@ -178,7 +168,6 @@ class ReminderService {
     );
   }
 
-  // REPLACE REMINDER NOTIFICATIONS
   Future<void> _replaceReminderNotifications({
     required int reminderId,
     required Reminder reminder,
@@ -195,7 +184,6 @@ class ReminderService {
         description: reminder.description,
       );
     } catch (_) {
-      // Remove partially scheduled notifications.
       try {
         await _notificationService.cancelReminderNotifications(reminderId);
       } catch (cleanupError) {
@@ -206,7 +194,6 @@ class ReminderService {
     }
   }
 
-  // HANDLE NOTIFICATION OPERATIONS
   Future<void> _runNotificationOperation(
     int reminderId,
     Future<void> Function() operation,
@@ -229,17 +216,14 @@ class ReminderService {
     }
   }
 
-  // GET NOTIFICATION ERROR FOR A REMINDER
   String? getNotificationError(int reminderId) {
     return _notificationErrors[reminderId];
   }
 
-  // GET ALL NOTIFICATION ERRORS
   Map<int, String> getNotificationErrors() {
     return Map<int, String>.unmodifiable(_notificationErrors);
   }
 
-  // VALIDATION
   Future<void> _validateReminder({
     required int categoryId,
     required String name,
@@ -271,7 +255,6 @@ class ReminderService {
     }
   }
 
-  // NORMALIZE OPTIONAL DESCRIPTION
   String? _normalizeDescription(String? description) {
     final value = description?.trim();
 
@@ -282,7 +265,6 @@ class ReminderService {
     return value;
   }
 
-  // SYNCHRONIZE EXISTING REMINDER NOTIFICATIONS
   Future<bool> synchronizeNotifications() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       return true;
@@ -298,14 +280,12 @@ class ReminderService {
 
     bool success = true;
 
-    // Find notifications belonging to deleted reminders.
     final orphanReminderIds = pendingIds
         .where((id) => id >= 9 && id % 8 != 0)
         .map((id) => id ~/ 8)
         .where((id) => !reminderIds.contains(id))
         .toSet();
 
-    // Cancel orphan notifications and schedules.
     for (final reminderId in orphanReminderIds) {
       await _runNotificationOperation(
         reminderId,
@@ -317,8 +297,6 @@ class ReminderService {
       }
     }
 
-    // Repair valid schedules without dismissing
-    // displayed notifications or stopping active alarms.
     for (final reminder in reminders) {
       final reminderId = reminder.id!;
 

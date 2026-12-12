@@ -20,19 +20,27 @@ import java.time.ZoneId
 class MiraAlarmReceiver : BroadcastReceiver() {
 
     companion object {
-        const val CHANNEL_ID = "mira_reminder_alerts"
+
+        const val CHANNEL_ID =
+            "mira_reminder_alerts"
 
         const val EXTRA_OCCURRENCE_DATE =
             "mira.occurrence_date"
+
+        const val ACTION_WEEKLY_ALARM =
+            "com.example.mira.REMINDER_ALARM"
     }
 
     override fun onReceive(
         context: Context,
         intent: Intent
     ) {
+
+        val action = intent.action
+
         if (
-            intent.action !=
-            "com.example.mira.REMINDER_ALARM"
+            action != ACTION_WEEKLY_ALARM &&
+            action != MiraSnoozeScheduler.ACTION_SNOOZE_ALARM
         ) {
             return
         }
@@ -42,54 +50,103 @@ class MiraAlarmReceiver : BroadcastReceiver() {
             -1
         )
 
-        if (id < 9) return
+        if (id < 9 || id % 8 == 0) return
+
+        val triggerTime = intent.getLongExtra(
+            "triggerTime",
+            -1L
+        )
+
+        if (triggerTime <= 0L) return
 
         try {
 
-            val data = MiraAlarmScheduler.getAlarm(
-                context,
-                id
-            ) ?: return
+            val isSnoozed =
+                action == MiraSnoozeScheduler.ACTION_SNOOZE_ALARM
 
-            val triggerTime = intent.getLongExtra(
-                "triggerTime",
-                -1L
-            )
+            val data: JSONObject
 
-            // Ignore outdated alarms
-            if (
-                triggerTime !=
-                data.getLong("triggerTime")
-            ) {
-                return
+            val occurrenceDate: String
+
+            if (isSnoozed) {
+
+                val snoozeData =
+                    MiraSnoozeScheduler.getAlarm(
+                        context,
+                        id
+                    ) ?: return
+
+                if (
+                    triggerTime !=
+                    snoozeData.getLong("triggerTime")
+                ) {
+                    return
+                }
+
+                occurrenceDate =
+                    snoozeData.getString("occurrenceDate")
+
+                val intentDate = intent.getStringExtra(
+                    EXTRA_OCCURRENCE_DATE
+                )
+
+                if (intentDate != occurrenceDate) {
+                    return
+                }
+
+                MiraSnoozeScheduler.cancel(
+                    context,
+                    id
+                )
+
+                data = MiraAlarmScheduler.getAlarm(
+                    context,
+                    id
+                ) ?: return
+
+            } else {
+
+                data = MiraAlarmScheduler.getAlarm(
+                    context,
+                    id
+                ) ?: return
+
+                if (
+                    triggerTime !=
+                    data.getLong("triggerTime")
+                ) {
+                    return
+                }
+
+                occurrenceDate = Instant
+                    .ofEpochMilli(triggerTime)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+                    .toString()
+
+                try {
+
+                    MiraAlarmScheduler.scheduleNext(
+                        context,
+                        data
+                    )
+
+                } catch (error: Exception) {
+
+                    Log.e(
+                        "MiraAlarmReceiver",
+                        "Unable to schedule next occurrence.",
+                        error
+                    )
+                }
             }
 
             val reminderId = id / 8
 
             val title = data.getString("title")
+
             val body = data.getString("body")
 
-            val occurrenceDate = Instant
-                .ofEpochMilli(triggerTime)
-                .atZone(ZoneId.systemDefault())
-                .toLocalDate()
-                .toString()
-
-            // Schedule the next weekly occurrence
-            try {
-                MiraAlarmScheduler.scheduleNext(
-                    context,
-                    data
-                )
-            } catch (error: Exception) {
-                Log.e(
-                    "MiraAlarmReceiver",
-                    "Unable to schedule next occurrence.",
-                    error
-                )
-            }
-
-            // Skip completed reminder occurrences
             val alreadyCompleted =
                 MiraCompletionChecker.isCompleted(
                     context,
@@ -108,7 +165,6 @@ class MiraAlarmReceiver : BroadcastReceiver() {
                 return
             }
 
-            // Check notification permission
             if (
                 Build.VERSION.SDK_INT >=
                     Build.VERSION_CODES.TIRAMISU &&
@@ -143,7 +199,6 @@ class MiraAlarmReceiver : BroadcastReceiver() {
                 return
             }
 
-            // Read current user preferences
             val preferences = readPreferences(context)
 
             val soundIndex = preferences
@@ -166,7 +221,6 @@ class MiraAlarmReceiver : BroadcastReceiver() {
                 else -> 30
             }
 
-            // Display reminder notification
             showNotification(
                 context = context,
                 manager = manager,
@@ -177,8 +231,8 @@ class MiraAlarmReceiver : BroadcastReceiver() {
                 keepVisible = keepVisible
             )
 
-            // Start alarm unless Silent is selected
             if (soundIndex != 2) {
+
                 startAlarm(
                     context = context,
                     notificationId = id,
@@ -193,6 +247,7 @@ class MiraAlarmReceiver : BroadcastReceiver() {
                 "MiraAlarmReceiver",
                 "Reminder triggered. ID: $id, " +
                     "Date: $occurrenceDate, " +
+                    "Snoozed: $isSnoozed, " +
                     "Sound: $soundIndex, " +
                     "Duration: $durationSeconds, " +
                     "Keep visible: $keepVisible"
@@ -208,7 +263,6 @@ class MiraAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    // READ CURRENT USER PREFERENCES
     private fun readPreferences(
         context: Context
     ): JSONObject {
@@ -239,10 +293,10 @@ class MiraAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    // CREATE VISUAL NOTIFICATION CHANNEL
     private fun createNotificationChannel(
         manager: NotificationManager
     ) {
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
             val channel = NotificationChannel(
@@ -264,8 +318,6 @@ class MiraAlarmReceiver : BroadcastReceiver() {
             manager.createNotificationChannel(channel)
         }
     }
-
-    // DISPLAY REMINDER NOTIFICATION
     private fun showNotification(
         context: Context,
         manager: NotificationManager,
@@ -275,6 +327,7 @@ class MiraAlarmReceiver : BroadcastReceiver() {
         occurrenceDate: String,
         keepVisible: Boolean
     ) {
+
         val openIntent = Intent(
             context,
             MainActivity::class.java
@@ -295,40 +348,68 @@ class MiraAlarmReceiver : BroadcastReceiver() {
 
         val builder =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+
                 Notification.Builder(
                     context,
                     CHANNEL_ID
                 )
+
             } else {
+
                 Notification.Builder(context)
             }
 
         val extras = Bundle().apply {
+
             putString(
                 EXTRA_OCCURRENCE_DATE,
                 occurrenceDate
             )
         }
+
         val markAsDoneIntent =
-    MiraNotificationActionReceiver.createMarkAsDoneIntent(
-        context,
-        id,
-        occurrenceDate
-    )
+            MiraNotificationActionReceiver.createMarkAsDoneIntent(
+                context,
+                id,
+                occurrenceDate
+            )
 
-val markAsDoneActionBuilder =
-    Notification.Action.Builder(
-        R.drawable.ic_mira_notification,
-        "Mark as Done",
-        markAsDoneIntent
-    )
+        val snoozeIntent =
+            MiraNotificationActionReceiver.createSnoozeIntent(
+                context,
+                id,
+                occurrenceDate
+            )
 
-if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-    markAsDoneActionBuilder.setAuthenticationRequired(true)
-}
+        val markAsDoneActionBuilder =
+            Notification.Action.Builder(
+                R.drawable.ic_mira_notification,
+                "Mark as Done",
+                markAsDoneIntent
+            )
 
-val markAsDoneAction =
-    markAsDoneActionBuilder.build()
+        val snoozeActionBuilder =
+            Notification.Action.Builder(
+                R.drawable.ic_mira_notification,
+                "Snooze (10 min)",
+                snoozeIntent
+            )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+
+            markAsDoneActionBuilder
+                .setAuthenticationRequired(true)
+
+            snoozeActionBuilder
+                .setAuthenticationRequired(true)
+        }
+
+        val markAsDoneAction =
+            markAsDoneActionBuilder.build()
+
+        val snoozeAction =
+            snoozeActionBuilder.build()
+
         val notification = builder
             .setSmallIcon(R.drawable.ic_mira_notification)
             .setColor(android.graphics.Color.parseColor("#64009F"))
@@ -346,12 +427,14 @@ val markAsDoneAction =
             .setAutoCancel(!keepVisible)
             .addExtras(extras)
             .addAction(markAsDoneAction)
+            .addAction(snoozeAction)
             .build()
 
         manager.notify(id, notification)
     }
 
-    // START FOREGROUND ALARM SERVICE
+
+
     private fun startAlarm(
         context: Context,
         notificationId: Int,
@@ -360,6 +443,7 @@ val markAsDoneAction =
         durationSeconds: Int,
         occurrenceDate: String
     ) {
+
         val alarmIntent = Intent(
             context,
             MiraAlarmForegroundService::class.java
@@ -380,8 +464,11 @@ val markAsDoneAction =
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+
             context.startForegroundService(alarmIntent)
+
         } else {
+
             context.startService(alarmIntent)
         }
     }

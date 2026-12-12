@@ -476,8 +476,6 @@ class _SettingsScreen extends StatelessWidget {
                 (v) => p.change(() => p.keep = v),
               ),
             ]),
-            const SizedBox(height: 6),
-            _text('Demo only. Alarms will not ring.', size: 13, muted: true),
             _group('Time format', [
               _clock(false),
               _clock(true),

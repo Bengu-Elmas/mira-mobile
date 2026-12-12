@@ -463,7 +463,6 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     }
   }
 
-  // SHOW NOTIFICATION WARNING
   Future<void> _showNotificationWarning({
     required String title,
     required String message,
@@ -494,7 +493,6 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     );
   }
 
-  // DELETE REMINDER
   Future<void> _confirmDelete() async {
     if (_saving) return;
 
@@ -663,7 +661,6 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     }
   }
 
-  // CREATE AND UPDATE REMINDER
   Future<void> _save() async {
     if (_saving) return;
 

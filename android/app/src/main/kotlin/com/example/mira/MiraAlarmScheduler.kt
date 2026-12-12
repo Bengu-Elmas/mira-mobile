@@ -37,7 +37,6 @@ object MiraAlarmScheduler {
         }
     }
 
-    // Calculate the next weekly occurrence
     private fun nextOccurrence(
         weekday: Int,
         hour: Int,
@@ -61,7 +60,6 @@ object MiraAlarmScheduler {
         return next.toInstant().toEpochMilli()
     }
 
-    // Schedule a weekly reminder
     fun schedule(
         context: Context,
         id: Int,
@@ -140,7 +138,6 @@ object MiraAlarmScheduler {
         }
     }
 
-    // Read saved alarm information
     fun getAlarm(
         context: Context,
         id: Int
@@ -152,7 +149,6 @@ object MiraAlarmScheduler {
         return value?.let { JSONObject(it) }
     }
 
-    // Schedule the following week
     fun scheduleNext(
         context: Context,
         data: JSONObject
@@ -168,7 +164,6 @@ object MiraAlarmScheduler {
         )
     }
 
-    // Cancel one scheduled alarm
     fun cancel(
         context: Context,
         id: Int
@@ -196,7 +191,6 @@ object MiraAlarmScheduler {
         }
     }
 
-    // Get all saved alarm IDs
     fun getPendingIds(
         context: Context
     ): List<Int> {
@@ -207,7 +201,6 @@ object MiraAlarmScheduler {
             .sorted()
     }
 
-    // Cancel all scheduled alarms
     fun cancelAll(context: Context) {
 
         for (id in getPendingIds(context)) {
