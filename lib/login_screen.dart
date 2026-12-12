@@ -1,7 +1,10 @@
 import 'mira_preferences.dart';
 import 'policy_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
+import 'services/auth_service.dart';
 
 import 'mira_background.dart';
 import 'profile_text_field.dart';
@@ -16,6 +19,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  String _phoneNumber = '';
+  bool _submitting = false;
 
   String? _validatePhone(String? value) {
     final phone = (value ?? '').replaceAll(RegExp(r'[\s()-]'), '');
@@ -27,15 +32,39 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
-  void _continue() {
+  Future<void> _continue() async {
+    if (_submitting) return;
+
     if (!_formKey.currentState!.validate()) return;
 
     FocusScope.of(context).unfocus();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const VerificationScreen(),
-      ),
-    );
+
+    setState(() => _submitting = true);
+
+    try {
+      await AuthService.instance.startLogin(_phoneNumber);
+
+      if (!mounted) return;
+
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const VerificationScreen()),
+      );
+
+      AuthService.instance.cancelVerification();
+    } catch (error) {
+      if (!mounted) return;
+
+      final message = error is StateError
+          ? error.message
+          : 'Unable to log in. Check your phone number.';
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
+    }
   }
 
   @override
@@ -46,7 +75,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final screenSize = MediaQuery.sizeOf(context);
     final logoSize = (screenSize.width * 0.29).clamp(100.0, 140.0).toDouble();
 
-
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 0,
@@ -56,14 +84,18 @@ class _LoginScreenState extends State<LoginScreen> {
         automaticallyImplyLeading: false,
       ),
       body: CustomPaint(
-        painter: miraPrefs.dark ? null : const MiraBackground(bottomWaveScale: 1.6),
+        painter: miraPrefs.dark
+            ? null
+            : const MiraBackground(bottomWaveScale: 1.6),
         child: SafeArea(
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
               Container(
                 alignment: Alignment.topCenter,
-                constraints: BoxConstraints(minHeight: screenSize.height * 0.51),
+                constraints: BoxConstraints(
+                  minHeight: screenSize.height * 0.51,
+                ),
                 padding: const EdgeInsets.fromLTRB(16, 40, 16, 80),
                 decoration: const BoxDecoration(
                   image: DecorationImage(
@@ -115,6 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: [
                       ProfileTextField(
                         label: 'Mobile phone number',
+                        onChanged: (value) => _phoneNumber = value.trim(),
                         hint: '+90 5XX XXX XX XX',
                         icon: Icons.phone,
                         keyboardType: TextInputType.phone,
@@ -131,7 +164,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 22),
                       FilledButton(
-                        onPressed: _continue,
+                        onPressed: _submitting ? null : _continue,
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(58),
                           backgroundColor: const Color(0xFF533383),
