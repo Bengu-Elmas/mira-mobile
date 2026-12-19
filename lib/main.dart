@@ -22,7 +22,7 @@ Future<void> main() async {
 }
 
 class MyApp extends StatelessWidget {
-  const gitMyApp({super.key, this.initialUser});
+  const MyApp({super.key, this.initialUser});
 
   final User? initialUser;
 
