@@ -30,7 +30,7 @@ MIRA groups reminders into three categories. Each reminder can repeat on selecte
 
 | Category | Example | Schedule |
 | --- | --- | --- |
-| Medication & Health | Check tomorrow's appointment time | Monday at 18:00 |
+| Medication & Health | Take your vitamins | Monday at 09:00 |
 | Daily Routines | Water the plants | Wednesday and Saturday at 10:00 |
 | Activities & Communication | Call a friend | Sunday at 16:30 |
 
