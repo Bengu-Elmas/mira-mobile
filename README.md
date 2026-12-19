@@ -101,3 +101,12 @@ The [test directory](test/) contains the standard Flutter tests. Additional [ser
 ## Project team and credits
 
 MIRA was developed by **[Hande Kaya](https://github.com/Hande-kaya)**, **[Bengü Elmas](https://github.com/Bengu-Elmas)** and **[Zehra Aslan](https://github.com/zehraas)**.
+
+
+### Who built what
+
+| Team member | Contributions |
+| --- | --- |
+| [Bengü Elmas](https://github.com/Bengu-Elmas) | UI/UX design and the Flutter screens |
+| [Zehra Aslan](https://github.com/zehraas) | SQLite database, authentication, reminders, completion tracking, notifications and alarms |
+| [Hande Kaya](https://github.com/Hande-kaya) | [Emergency contacts](lib/services/emergency_contact_service.dart), [medical information](lib/services/medical_info_service.dart), [medications](lib/services/medication_service.dart) and [settings](lib/services/settings_service.dart): the services, repositories and service checks behind **My Info** and **Settings** |
