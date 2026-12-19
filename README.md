@@ -100,8 +100,6 @@ The [test directory](test/) contains the standard Flutter tests. Additional [ser
 
 ## Project team and credits
 
-MIRA was developed by **Hande Kaya**, **[Bengü Elmas](https://github.com/Bengu-Elmas)** and **[Zehra Aslan](https://github.com/zehraas)**.
-
-Bengü developed the Flutter frontend and designed the user interface. Zehra developed the local backend and integrated SQLite.
+MIRA was developed by **Hande Kaya**(https://github.com/Hande-kaya), **[Bengü Elmas](https://github.com/Bengu-Elmas)** and **[Zehra Aslan](https://github.com/zehraas)**.
 
 **Bengü Elmas designed and drew the original [MIRA logo](assets/mira/logo.svg).**
